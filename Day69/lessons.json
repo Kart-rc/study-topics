@@ -1,0 +1,172 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A breaking API diff is not a migration plan—find the consumers",
+    "goal": "Combine compatibility, observed symbol use, consumer criticality, and evidence quality before deciding whether to release, deprecate, or coordinate a migration.",
+    "tag": "Distinguished Engineer · API evolution · consumer evidence",
+    "concept": "<p>A city closes one bridge lane. The construction plan proves the lane will disappear; it does not say which school buses, ambulances, or commuters depend on it. You need both the map change and current traffic evidence.</p><p>An API compatibility checker answers <strong>what contract changed</strong>. A dependency graph estimates <strong>which repositories declare the library</strong>. A semantic usage index asks <strong>which consumers reference the exact changed symbol</strong>. None is a migration plan alone. A Distinguished Engineer brings the signals together, shows their coverage and freshness, segments critical consumers, and makes the release choice while alternatives are still open.</p>",
+    "example": "<p>A synthetic library removes <code>Client#getLegacyValue(Request)</code>. The diff is backward-incompatible. Thirty-one repositories declare the library, but that is only reach. A fresh semantic index covers 74 of 80 enrolled repositories and finds 17 exact callers; four serve tier-1 workloads. The decision is not “major version, ship.” Keep the old method deprecated, publish the replacement, migrate the four tier-1 consumers first, then work through the other 13 callers before removal.</p><p>If a later query reports zero callers while only 48 repositories are indexed and the snapshot is 21 days old, the decision changes to <strong>refresh the evidence</strong>. Zero observed references means only that the available index found none.</p>",
+    "use_case": {
+      "when": "Use consumer-impact evidence before changing shared libraries, Protobuf schemas, SDKs, platform APIs, or data contracts used across independently deployed repositories and teams.",
+      "example": "Your platform wants to remove a deprecated Spark transformation helper or rename a Protobuf field, but teams upgrade on different schedules and some critical call sites sit behind wrappers or generated code.",
+      "decision": "First classify compatibility, then measure declared reach and exact observed use. Segment critical consumers and expose index coverage, freshness, and blind spots. For a small coordinated estate, direct owner confirmation and consumer builds may be simpler than operating a semantic index."
+    },
+    "practice": "Move from API diff to dependency reach, exact references, and a stale-zero boundary. Before revealing each state, predict what it proves, what it cannot prove, and the proportionate release action.",
+    "boundary": "This is an original local teaching model, not Netflix Quasar and not a scan of real repositories. Its 80 enrolled repositories, 31 declared dependents, 17 exact references, tiers, and freshness values are synthetic. Semantic indexes can miss reflection, configuration, dynamic loading, stale branches, unsupported languages, generated code relationships, or incomplete submissions. Consumer builds, owner confirmation, staged releases, telemetry, and rollback may still be required.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.ladder{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:18px 0}.rung{border:2px solid #6f9691;border-radius:11px;padding:12px;background:#102d31;min-height:112px}.rung.active{border-color:#efb65f;background:#3b3325}.number{font-size:2rem;font-weight:800;color:#d6f4b5}.confidence{height:18px;border-radius:9px;background:#24484c;overflow:hidden}.confidence span{display:block;height:100%;background:#7fd18a}.decision{border-left:5px solid #d6f4b5;background:#24484c;padding:12px}.decision.stop{border-left-color:#f38b8b}.blind{display:flex;gap:7px;flex-wrap:wrap}.blind span{background:#24484c;padding:5px 8px;border-radius:20px}@media(max-width:720px){.ladder{grid-template-columns:1fr 1fr}}@media(max-width:430px){.ladder{grid-template-columns:1fr}}</style><div id=\"world\"><label>evidence available <select id=\"impactCase\"><option value=\"diff\">1 · API diff only</option><option value=\"deps\">2 · declared dependency graph</option><option value=\"refs\">3 · fresh exact-symbol index</option><option value=\"stale\">4 · zero references, weak evidence</option></select></label><div id=\"impactWorld\" class=\"world\"></div></div>",
+    "js": "const impactCases={diff:{step:0,compat:'BREAKING',deps:'?',refs:'?',coverage:0,fresh:'unknown',note:'The contract changed. Consumer reach and usage are unknown.',decision:'PAUSE · classify impact before choosing the release path'},deps:{step:1,compat:'BREAKING',deps:31,refs:'?',coverage:0,fresh:'manifest current',note:'Thirty-one repositories declare the library; this does not prove they call the removed method.',decision:'NARROW · query exact symbol use or run consumer builds'},refs:{step:2,compat:'BREAKING',deps:31,refs:17,coverage:93,fresh:'18 hours',note:'Seventeen exact callers are observed; four support tier-1 workloads.',decision:'RETAIN + DEPRECATE · migrate four tier-1 consumers, then the remaining 13'},stale:{step:3,compat:'BREAKING',deps:31,refs:0,coverage:60,fresh:'21 days',note:'Zero references were observed in a stale, 60%-covered population.',decision:'REFRESH EVIDENCE · zero observed is not zero actual'}};function paintImpact(){const c=impactCases[impactCase.value];const labels=[['contract',c.compat],['declared reach',c.deps],['exact use',c.refs],['evidence quality',c.coverage+'%']];impactWorld.innerHTML='<div class=ladder>'+labels.map((x,i)=>'<div class=\"rung '+(i===c.step?'active':'')+'\"><strong>'+x[0]+'</strong><div class=number>'+x[1]+'</div></div>').join('')+'</div><p><strong>Index freshness:</strong> '+c.fresh+'</p><div class=confidence><span style=\"width:'+c.coverage+'%\"></span></div><p>'+c.note+'</p><div class=blind><span>reflection?</span><span>configuration?</span><span>unsupported language?</span><span>stale branch?</span></div><p class=\"decision '+(impactCase.value==='stale'?'stop':'')+'\"><strong>'+c.decision+'</strong></p>';};impactCase.onchange=paintImpact;paintImpact();",
+    "questions": [
+      [
+        "A compatibility checker flags a removed method, but no consumer analysis has run. What can you conclude?",
+        [
+          "The public contract is breaking; the observed blast radius is still unknown",
+          "No consumer uses it",
+          "A major version automatically makes release safe"
+        ],
+        0,
+        "Compatibility classifies the contract change. It does not identify callers, versions, criticality, or migration work."
+      ],
+      [
+        "Why is a manifest dependency graph weaker than an exact-symbol reference index for this decision?",
+        [
+          "It shows declared library reach, not whether code calls the changed method",
+          "Manifest files never contain versions",
+          "Exact-symbol indexes prove runtime behavior"
+        ],
+        0,
+        "A declared dependency may never invoke the removed entry point. Semantic references narrow the work list, while still not proving every runtime path."
+      ],
+      [
+        "The index finds zero references, but coverage is 60% and snapshots are 21 days old. What is the safest next action?",
+        [
+          "Refresh indexes and use other evidence before removal",
+          "Remove immediately because zero is definitive",
+          "Keep the API forever"
+        ],
+        0,
+        "Weak evidence cannot support a clean-impact claim. Refresh, inspect blind spots, and choose proportionate consumer validation."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "change={'symbol':'Client#getLegacyValue(Request)','compatibility':'breaking'}",
+          "note": "Classify the contract change without pretending that compatibility reveals consumer impact."
+        },
+        {
+          "code": "reach={'enrolled_repositories':80,'manifest_dependents':31}",
+          "note": "Add declared reach: useful for scoping, but still broader than exact usage."
+        },
+        {
+          "code": "observed={'indexed_repositories':74,'exact_references':17,'tier1_repositories':4,'fresh_hours':18}",
+          "note": "Add inspectable usage evidence, criticality, coverage, and freshness."
+        },
+        {
+          "code": "decision={'action':'retain and deprecate','migration_scope':17,'release_gate':'4 tier-1 consumers migrated'}",
+          "note": "Choose a migration sequence that matches observed impact while keeping the producer accountable for release."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "action": "retain and deprecate",
+          "migration_scope": 17,
+          "release_gate": "4 tier-1 consumers migrated"
+        }
+      },
+      "limit": "This executed Python trace models a release decision with synthetic data. It does not parse APIs, index code, build consumers, or prove runtime safety.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "change": {
+              "symbol": "Client#getLegacyValue(Request)",
+              "compatibility": "breaking"
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "change": {
+              "symbol": "Client#getLegacyValue(Request)",
+              "compatibility": "breaking"
+            },
+            "reach": {
+              "enrolled_repositories": 80,
+              "manifest_dependents": 31
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "change": {
+              "symbol": "Client#getLegacyValue(Request)",
+              "compatibility": "breaking"
+            },
+            "reach": {
+              "enrolled_repositories": 80,
+              "manifest_dependents": 31
+            },
+            "observed": {
+              "indexed_repositories": 74,
+              "exact_references": 17,
+              "tier1_repositories": 4,
+              "fresh_hours": 18
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "change": {
+              "symbol": "Client#getLegacyValue(Request)",
+              "compatibility": "breaking"
+            },
+            "reach": {
+              "enrolled_repositories": 80,
+              "manifest_dependents": 31
+            },
+            "observed": {
+              "indexed_repositories": 74,
+              "exact_references": 17,
+              "tier1_repositories": 4,
+              "fresh_hours": 18
+            },
+            "decision": {
+              "action": "retain and deprecate",
+              "migration_scope": 17,
+              "release_gate": "4 tier-1 consumers migrated"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Netflix Technology Blog: Beyond API Compatibility—Measuring the Blast Radius of Library Changes",
+        "https://netflixtechblog.com/beyond-api-compatibility-building-a-tool-to-measure-the-blast-radius-of-library-changes-9474f2fd4f90",
+        "Recent primary engineering case; published October 23, 2026. Separates compatibility from observed reach, describes semantic symbol indexing across repositories, exposes coverage/freshness limits, and keeps the producer responsible for release decisions."
+      ],
+      [
+        "Semantic Versioning 2.0.0",
+        "https://semver.org/",
+        "Primary specification foundation. Defines a major-version increment for backward-incompatible public API changes; it communicates contract change but does not supply consumer-impact evidence."
+      ],
+      [
+        "GitHub Docs: How the dependency graph recognizes dependencies",
+        "https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-graph-data",
+        "Maintained primary documentation. Explains manifest, lock-file, build-resolution, and submitted dependency snapshots, including limits on inferred transitive dependencies."
+      ]
+    ],
+    "visual_explanation": "The evidence ladder answers four different questions without collapsing them: did the contract break, which repositories declare the library, which indexed repositories reference the exact symbol, and how trustworthy is that observation? The stale-zero state deliberately displays 0 references beside 60% coverage so the denominator cannot disappear.",
+    "written_questions": [
+      "Choose one shared library, schema, or platform API you own. Define its compatibility check, declared-consumer source, exact-usage evidence, and critical-consumer tier.",
+      "Write the evidence-quality fields that must travel with a zero-impact result. Which blind spot requires consumer builds, owner confirmation, telemetry, or a canary?"
+    ],
+    "source_checked_on": "2026-12-02"
+  }
+]
