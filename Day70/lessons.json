@@ -1,0 +1,216 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A review fleet needs different failure modes—not more copies",
+    "goal": "Design an AI review portfolio that separates independent recall, correlated blind spots, aggregation noise, and change risk before choosing review depth.",
+    "tag": "Distinguished Engineer · harness engineering · review portfolios",
+    "concept": "<p>An airport does not improve security by placing three identical metal detectors in a row. The second may catch a random miss, but none checks identity or sees inside a bag. Different controls cover different failure modes.</p><p>The same distinction matters for AI code review. Repeating one reviewer can improve the chance of catching a bug only when runs are sufficiently independent. A fixed prompt, model, tools, and context can preserve the same blind spots. Complementary reviewers—security, data consistency, operability—can widen coverage, while an aggregation step deduplicates findings and rechecks noisy claims. A Distinguished Engineer chooses that portfolio by <strong>change risk</strong>, not by maximizing agent count on every pull request.</p><p><strong>New development.</strong> GitHub reported on November 30, 2026 that mixed-model review improved critical grounded recall over repeated same-model review in its ReviewBench experiment at a fixed budget. That is useful vendor evidence, not a universal constant. Your repository still needs its own labeled defects, precision/recall measures, latency budget, and escape path for human judgment.</p>",
+    "example": "<p>A synthetic pull request changes a shared ledger service, its IAM check, a Kafka retry path, and a schema migration. Five seeded defects carry different impact weights: cross-tenant authorization (5), duplicate ledger effect (5), incompatible schema (4), retry storm (3), and missing incident correlation (1).</p><p>One general reviewer finds the duplicate effect and schema break: 9 of 18 weighted risk points. Three runs of the same family also notice the correlation gap, but still miss authorization and retry behavior: 10 of 18. Three complementary reviewers find the four high-impact defects: 17 of 18. A targeted invariant test then catches the final observability defect. The decision is not “always use the largest fleet.” Routine changes get a cheap reviewer plus deterministic tests; this cross-domain change gets mixed reviewers, aggregation, targeted invariants, and an accountable human owner for residual risk.</p>",
+    "use_case": {
+      "when": "Use a review portfolio when agent-generated change volume exceeds human line-by-line capacity and important pull requests cross security, data-consistency, reliability, or compliance boundaries.",
+      "example": "A platform agent edits IAM policy evaluation, Kafka retry logic, and a Delta or Snowflake schema migration in one pull request. One general reviewer may be fluent yet weak in one of those domains.",
+      "decision": "Start with deterministic tests and one economical reviewer for small reversible changes. Add genuinely complementary reviewers and cohesive aggregation for high-impact cross-domain changes. Keep an explicit human decision for residual risk, regulated controls, and irreversible actions; more agents are not a substitute for ownership."
+    },
+    "practice": "Switch among four review portfolios. Before revealing each state, predict which seeded defects remain invisible, how much weighted risk is covered, and whether the extra latency and cost match the change tier.",
+    "boundary": "This is an original local JavaScript teaching model with deterministic, synthetic findings—not GitHub Copilot code review, ReviewBench, or a production evaluation. Real reviewer outputs are stochastic and correlated; defect labels are incomplete; precision and recall depend on prompts, models, tools, repository context, and time. Aggregation can suppress a correct singleton finding, and 100% on seeded defects does not prove safety. Calibrate on your own changes and preserve deterministic tests, human ownership, rollout controls, and observability.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.review-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0}.review-metric{background:#102d31;border:2px solid #557f7b;border-radius:11px;padding:12px}.review-metric strong{display:block;color:#d6f4b5;font-size:1.6rem}.defect-board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:18px 0}.defect{border:2px solid #6f9691;border-radius:10px;padding:10px;min-height:112px;background:#102d31}.defect.found{border-color:#79d18d;background:#173f36}.defect.missed{border-color:#e38d84;background:#452b2c}.defect small{display:block;color:#c5d8d5}.risk-rail{height:22px;background:#24484c;border-radius:11px;overflow:hidden}.risk-fill{height:100%;background:linear-gradient(90deg,#79d18d,#d6f4b5)}.portfolio-decision{padding:12px;border-left:5px solid #d6f4b5;background:#24484c}.portfolio-limit{color:#ffd2aa}@media(max-width:760px){.defect-board{grid-template-columns:1fr 1fr}.review-metrics{grid-template-columns:1fr 1fr}}@media(max-width:430px){.defect-board,.review-metrics{grid-template-columns:1fr}}</style><div id=\"world\"><label>review portfolio <select id=\"reviewCase\"><option value=\"single\">1 · one general reviewer</option><option value=\"repeat\">2 · same reviewer family ×3</option><option value=\"mixed\">3 · complementary reviewers + aggregator</option><option value=\"tiered\">4 · mixed review + targeted invariant test</option></select></label><div id=\"reviewWorld\" class=\"world\"></div></div>",
+    "js": "const defects=[['auth','cross-tenant auth',5],['duplicate','duplicate ledger effect',5],['schema','incompatible schema',4],['retry','retry storm',3],['trace','missing correlation',1]];const reviewCases={single:{found:['duplicate','schema'],reviewers:1,families:1,raw:4,verified:3,cost:'$0.30',minutes:4,note:'One fluent reviewer finds two defects but leaves two high-impact domains unseen.',decision:'ROUTINE ONLY · add deterministic tests; escalate this cross-domain PR'},repeat:{found:['duplicate','schema','trace'],reviewers:3,families:1,raw:11,verified:5,cost:'$0.90',minutes:5,note:'Independent samples reduce random misses, but the same family preserves correlated auth and retry blind spots.',decision:'INSUFFICIENT DIVERSITY · stop buying repeated confidence'},mixed:{found:['auth','duplicate','schema','retry'],reviewers:3,families:3,raw:10,verified:6,cost:'$2.40',minutes:8,note:'Complementary security, consistency, and reliability lenses find all high-impact seeded defects; aggregation removes duplicates and noisy claims.',decision:'HIGH-RISK REVIEW · now test the remaining invariant'},tiered:{found:['auth','duplicate','schema','retry','trace'],reviewers:3,families:3,raw:10,verified:6,cost:'$2.70',minutes:10,note:'Mixed review plus a targeted trace-continuity invariant covers the seeded set. This is evidence for this change, not proof of safety.',decision:'SHIP CANDIDATE · human owner accepts residual risk and rollout gates'}};function paintReview(){const c=reviewCases[reviewCase.value];const covered=defects.filter(d=>c.found.includes(d[0])).reduce((n,d)=>n+d[2],0);reviewWorld.innerHTML='<div class=review-metrics><div class=review-metric>reviewers<strong>'+c.reviewers+'</strong></div><div class=review-metric>review families<strong>'+c.families+'</strong></div><div class=review-metric>raw → verified<strong>'+c.raw+' → '+c.verified+'</strong></div><div class=review-metric>cost / latency<strong>'+c.cost+' / '+c.minutes+'m</strong></div></div><div class=defect-board>'+defects.map(d=>'<div class=\"defect '+(c.found.includes(d[0])?'found':'missed')+'\"><strong>'+d[1]+'</strong><small>impact weight '+d[2]+'</small><p>'+(c.found.includes(d[0])?'observed':'blind spot')+'</p></div>').join('')+'</div><p><strong>Weighted seeded-risk coverage: '+covered+'/18</strong></p><div class=risk-rail><div class=risk-fill style=\"width:'+(covered/18*100)+'%\"></div></div><p>'+c.note+'</p><p class=portfolio-limit>Prediction check: which failure class could all selected reviewers still share?</p><p class=portfolio-decision><strong>'+c.decision+'</strong></p>';};reviewCase.onchange=paintReview;paintReview();",
+    "questions": [
+      [
+        "A reviewer has a 60% chance of finding one bug per run. Why can you not automatically claim three runs give 94% recall in your repository?",
+        [
+          "The calculation assumes sufficiently independent misses; shared prompts, models, tools, and context can correlate them",
+          "Probability never applies to reviews",
+          "Three reviewers always find every bug"
+        ],
+        0,
+        "The formula 1 − (1 − p)^n is useful only for the modeled event and independence assumption. Correlated blind spots reduce the gain."
+      ],
+      [
+        "Why aggregate the outputs of complementary reviewers before presenting them to an engineer?",
+        [
+          "To deduplicate findings, verify claims, and control false-positive noise",
+          "To guarantee every singleton finding is wrong",
+          "To hide which reviewer found an issue"
+        ],
+        0,
+        "Multiple lenses create overlaps and noise. Cohesive aggregation can consolidate and recheck them, though it can also suppress a valuable minority finding."
+      ],
+      [
+        "The synthetic tiered portfolio catches all five seeded defects. What is the safest conclusion?",
+        [
+          "It covered this seeded set; unseeded and correlated blind spots still require rollout controls and ownership",
+          "The change is proven safe in production",
+          "Human judgment and deterministic tests are now unnecessary"
+        ],
+        0,
+        "Seed coverage is evidence, not completeness. The label set, environment, reviewers, and runtime paths all have limits."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "risk={'cross_tenant_auth':5,'duplicate_effect':5,'schema_break':4,'retry_storm':3,'missing_correlation':1}",
+          "note": "Weight the seeded failure modes by impact before comparing review portfolios."
+        },
+        {
+          "code": "repeated={'found':['duplicate_effect','schema_break','missing_correlation'],'raw_comments':11,'cost':0.90,'minutes':5}",
+          "note": "Record what three same-family runs find; repeated samples add one low-impact result but share two important blind spots."
+        },
+        {
+          "code": "mixed={'found':['cross_tenant_auth','duplicate_effect','schema_break','retry_storm'],'raw_comments':10,'verified_comments':6,'cost':2.40,'minutes':8}; weighted_coverage=sum(risk[k] for k in mixed['found'])",
+          "note": "Use complementary lenses, aggregate their comments, and calculate coverage using impact rather than finding count."
+        },
+        {
+          "code": "decision={'routine':'one reviewer plus deterministic tests','high_risk':'mixed reviewers, aggregation, and targeted invariants','residual_risk_owner':'human change owner'}",
+          "note": "Choose review depth by risk tier and keep a named owner for what the harness cannot prove."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "routine": "one reviewer plus deterministic tests",
+          "high_risk": "mixed reviewers, aggregation, and targeted invariants",
+          "residual_risk_owner": "human change owner"
+        }
+      },
+      "limit": "This executed Python trace uses deterministic synthetic findings. It does not call an AI reviewer, measure real precision or recall, run repository tests, or establish production safety.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "risk": {
+              "cross_tenant_auth": 5,
+              "duplicate_effect": 5,
+              "schema_break": 4,
+              "retry_storm": 3,
+              "missing_correlation": 1
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "risk": {
+              "cross_tenant_auth": 5,
+              "duplicate_effect": 5,
+              "schema_break": 4,
+              "retry_storm": 3,
+              "missing_correlation": 1
+            },
+            "repeated": {
+              "found": [
+                "duplicate_effect",
+                "schema_break",
+                "missing_correlation"
+              ],
+              "raw_comments": 11,
+              "cost": 0.9,
+              "minutes": 5
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "risk": {
+              "cross_tenant_auth": 5,
+              "duplicate_effect": 5,
+              "schema_break": 4,
+              "retry_storm": 3,
+              "missing_correlation": 1
+            },
+            "repeated": {
+              "found": [
+                "duplicate_effect",
+                "schema_break",
+                "missing_correlation"
+              ],
+              "raw_comments": 11,
+              "cost": 0.9,
+              "minutes": 5
+            },
+            "mixed": {
+              "found": [
+                "cross_tenant_auth",
+                "duplicate_effect",
+                "schema_break",
+                "retry_storm"
+              ],
+              "raw_comments": 10,
+              "verified_comments": 6,
+              "cost": 2.4,
+              "minutes": 8
+            },
+            "weighted_coverage": 17
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "risk": {
+              "cross_tenant_auth": 5,
+              "duplicate_effect": 5,
+              "schema_break": 4,
+              "retry_storm": 3,
+              "missing_correlation": 1
+            },
+            "repeated": {
+              "found": [
+                "duplicate_effect",
+                "schema_break",
+                "missing_correlation"
+              ],
+              "raw_comments": 11,
+              "cost": 0.9,
+              "minutes": 5
+            },
+            "mixed": {
+              "found": [
+                "cross_tenant_auth",
+                "duplicate_effect",
+                "schema_break",
+                "retry_storm"
+              ],
+              "raw_comments": 10,
+              "verified_comments": 6,
+              "cost": 2.4,
+              "minutes": 8
+            },
+            "weighted_coverage": 17,
+            "decision": {
+              "routine": "one reviewer plus deterministic tests",
+              "high_risk": "mixed reviewers, aggregation, and targeted invariants",
+              "residual_risk_owner": "human change owner"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "GitHub Blog: More agents, fewer blind spots—Inside GitHub Copilot code review",
+        "https://github.blog/ai-and-ml/github-copilot/more-agents-fewer-blind-spots-inside-github-copilot-code-review/",
+        "Recent primary engineering case; published November 30, 2026. Reports independent-review probability, diminishing returns from same-model repetition, mixed-model ReviewBench results, cohesive aggregation, and production tier tradeoffs. Vendor results are contextual, not universal."
+      ],
+      [
+        "OpenAI: Harness engineering—leveraging Codex in an agent-first world",
+        "https://openai.com/index/harness-engineering/",
+        "Primary practitioner case; published February 2026. Describes human attention and QA as bottlenecks, making applications and observability legible to agents, and encoding feedback loops and controls in the repository."
+      ],
+      [
+        "Google Cloud: 2025 DORA State of AI-assisted Software Development",
+        "https://cloud.google.com/blog/products/ai-machine-learning/announcing-the-2025-dora-report",
+        "Primary research summary; published September 23, 2025. Reports survey associations between AI adoption, throughput, product performance, and lower delivery stability. These are population-level associations, not causal proof for one review design."
+      ]
+    ],
+    "visual_explanation": "The defect board keeps the five seeded failure modes fixed while the review portfolio changes. Green shows observed defects; red shows remaining blind spots. The weighted bar prevents a cheap observability issue from counting the same as a cross-tenant authorization failure, and the raw-to-verified metric makes aggregation work visible.",
+    "written_questions": [
+      "Choose one high-risk pull request type in your platform. Name three reviewer lenses that fail differently, the deterministic invariants they cannot replace, and the owner who accepts residual risk.",
+      "Define the evidence you would collect for 30 days: seeded critical recall, precision, ignored findings, review latency, cost, escaped defects, and one stop or downgrade trigger."
+    ],
+    "source_checked_on": "2026-12-03"
+  }
+]
