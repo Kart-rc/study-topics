@@ -1,0 +1,190 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A root cause must predict the counterfactual—not just fit the timeline",
+    "goal": "Use exposure contrast, rollback response, and recovery verification to accept, reject, or split a causal diagnosis.",
+    "tag": "Distinguished Engineer · causal diagnosis · harness engineering",
+    "concept": "<p>Imagine opening an umbrella just before the rain stops. The timing fits a story—umbrella, then dry pavement—but the umbrella did not stop the weather. Sequence is useful evidence; it is not yet causality.</p><p>Production diagnosis has the same trap. A deployment that precedes a latency spike is a <strong>candidate cause</strong>. Stronger evidence asks what the claim predicts: did unexposed traffic stay healthy, did rollback remove the symptom, and did the service return to its prior baseline? If rollback helps but does not restore the baseline, the change may be a contributor rather than the whole cause.</p><p><strong>New development.</strong> OpenAI reported in November 2026 that early performance-investigation agents often stopped at the first plausible diagnosis. Its system added a separate adversarial session to challenge the explanation with counterfactuals, then verified recovery after deployment. This is a recent vendor engineering case—not universal proof that one workflow fits every incident.</p>",
+    "example": "<p>A synthetic shared query service normally runs at 0.90 seconds p99. At 10:05, <code>cache-v3</code> reaches half the fleet. At 10:08, exposed requests measure 2.40 seconds while the control group measures 0.95 seconds. The timeline makes the cache change plausible; the exposure contrast makes it a likely contributor.</p><p>Rolling back <code>cache-v3</code> lowers p99 to 1.55 seconds—not the 0.90-second baseline. Declaring victory would hide a residual regression. A second investigation finds an undersized connection pool; correcting it returns p99 to 0.92 seconds. The disciplined conclusion is two causes: resolve the cache regression, open or retain a separate pool task, and close only after recovery is verified against the original baseline.</p>",
+    "use_case": {
+      "when": "Use counterfactual diagnosis when a deployment, configuration change, model update, data skew event, or dependency incident lines up with a production symptom but the blast radius or recovery is incomplete.",
+      "example": "An AWS query tier serving Spark and Kafka-derived products slows immediately after a partial cache rollout. Control traffic, rollback response, and a known-good baseline reveal that the rollout explains only part of the regression.",
+      "decision": "Mitigate the suspected contributor quickly, but keep causal claims provisional until predicted contrasts and recovery appear. Split residual symptoms into explicit work rather than stretching one root cause to explain everything."
+    },
+    "practice": "Move through four evidence states. Before each reveal, predict what the current causal claim should imply for the control group, rollback, and recovery baseline.",
+    "boundary": "This is an original local JavaScript teaching model with deterministic, synthetic metrics—not OpenAI Performance Factory, Netflix Pensive AI, AWS telemetry, or a production experiment. Real counterfactuals can be confounded by shifting load, warmed caches, autoscaling, retries, or simultaneous changes. Rollback itself changes the system, observability may miss hidden cohorts, and returning near baseline requires a predefined tolerance. Preserve evidence, test competing explanations, and keep accountable human judgment.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.cause-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0}.cause-metric{background:#102d31;border:2px solid #557f7b;border-radius:11px;padding:12px}.cause-metric strong{display:block;color:#d6f4b5;font-size:1.45rem}.lane{display:grid;grid-template-columns:135px 1fr;gap:10px;align-items:center;margin:10px 0}.track{height:30px;background:#24484c;border-radius:8px;overflow:hidden;position:relative}.bar{height:100%;background:linear-gradient(90deg,#79d18d,#d6f4b5);display:flex;align-items:center;padding-left:9px;color:#0b2728;font-weight:800;min-width:52px}.cause-card{padding:13px;border-left:5px solid #d6f4b5;background:#24484c}.cause-warning{color:#ffd2aa}.cause-status{font-size:1.15rem;color:#d6f4b5}@media(max-width:760px){.cause-grid{grid-template-columns:1fr 1fr}}@media(max-width:470px){.cause-grid{grid-template-columns:1fr}.lane{grid-template-columns:1fr}}</style><div id=\"world\"><label>evidence state <select id=\"causeCase\"><option value=\"timeline\">1 · timeline only</option><option value=\"contrast\">2 · exposure contrast</option><option value=\"rollback\">3 · rollback response</option><option value=\"recovery\">4 · recovery verified</option></select></label><div id=\"causeWorld\" class=\"world\"></div></div>",
+    "js": "const baseline=0.90;const causeCases={timeline:{exposed:2.40,control:null,after:null,status:'PLAUSIBLE, NOT PROVEN',claim:'The cache rollout fits the timeline. Preserve evidence and find a contrast.',decision:'Do not call this the root cause yet.'},contrast:{exposed:2.40,control:0.95,after:null,status:'CONTRIBUTOR LIKELY',claim:'Exposed traffic is slow while control traffic stays near baseline.',decision:'Rollback cache-v3 to test the prediction and mitigate risk.'},rollback:{exposed:2.40,control:0.95,after:1.55,status:'PARTIAL CAUSE',claim:'Rollback removes 0.85s, but 0.65s above baseline remains.',decision:'Resolve the cache regression and keep a separate residual investigation open.'},recovery:{exposed:2.40,control:0.95,after:0.92,status:'TWO CAUSES, RECOVERY VERIFIED',claim:'After the pool correction, p99 returns within 0.02s of baseline.',decision:'Close only with both causes recorded and the recovery check attached.'}};function seconds(v){return v===null?'not measured':v.toFixed(2)+'s'}function lane(label,value){const width=value===null?0:Math.min(100,value/2.5*100);return '<div class=lane><strong>'+label+'</strong><div class=track>'+(value===null?'<span style=\"padding:6px;display:block\">unknown</span>':'<div class=bar style=\"width:'+width+'%\">'+seconds(value)+'</div>')+'</div></div>'}function paintCause(){const c=causeCases[causeCase.value];causeWorld.innerHTML='<div class=cause-grid><div class=cause-metric>baseline p99<strong>'+seconds(baseline)+'</strong></div><div class=cause-metric>exposed p99<strong>'+seconds(c.exposed)+'</strong></div><div class=cause-metric>control p99<strong>'+seconds(c.control)+'</strong></div><div class=cause-metric>after intervention<strong>'+seconds(c.after)+'</strong></div></div>'+lane('baseline',baseline)+lane('cache-v3',c.exposed)+lane('control',c.control)+lane('after test',c.after)+'<p class=cause-status><strong>'+c.status+'</strong></p><p>'+c.claim+'</p><p class=cause-warning>Counterfactual check: what should be different if the claim is true?</p><p class=cause-card><strong>'+c.decision+'</strong></p>'}causeCase.onchange=paintCause;paintCause();",
+    "questions": [
+      [
+        "A latency spike begins immediately after a deployment. What is the strongest initial conclusion?",
+        [
+          "The deployment is a plausible candidate that needs discriminating evidence",
+          "The deployment is proven to be the sole root cause",
+          "Timing provides no useful evidence"
+        ],
+        0,
+        "Temporal order narrows the search, but exposure contrasts, rollback behavior, and recovery checks distinguish causality from coincidence."
+      ],
+      [
+        "Rollback lowers p99 from 2.40 seconds to 1.55 seconds, while the baseline was 0.90 seconds. What should the incident record say?",
+        [
+          "The change contributed, and a residual regression remains to investigate",
+          "Rollback disproved any effect from the change",
+          "The entire incident is resolved"
+        ],
+        0,
+        "Partial recovery supports a contributing cause but falsifies the claim that it explains the complete symptom."
+      ],
+      [
+        "Why compare final recovery with the pre-incident baseline?",
+        [
+          "To test whether the proposed fixes explain the whole observed regression",
+          "To guarantee the same incident can never recur",
+          "To replace the need for control cohorts"
+        ],
+        0,
+        "A fix proposal predicts recovery. A remaining gap is evidence for an incomplete diagnosis, a changed baseline, or a measurement problem."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "baseline={'p99_seconds':0.90}; timeline={'cache_v3_deploy':'10:05','latency_alert':'10:08','p99_seconds':2.40}",
+          "note": "Record the known-good baseline and timeline without promoting correlation into a final cause."
+        },
+        {
+          "code": "exposure={'cache_v3':2.40,'control':0.95}; contributor_likely=exposure['cache_v3'] > 2 * exposure['control']",
+          "note": "Contrast exposed and control cohorts to test whether the suspected change predicts different behavior."
+        },
+        {
+          "code": "rollback={'after_cache_rollback':1.55,'residual_above_baseline':round(1.55-baseline['p99_seconds'],2)}",
+          "note": "Rollback improves the symptom but leaves a 0.65-second residual, so split the diagnosis instead of declaring full recovery."
+        },
+        {
+          "code": "recovery={'after_pool_fix':0.92}; decision={'cache_change':'contributor—rollback','residual':'separate pool investigation','close_when':'p99 returns near 0.90s baseline'}",
+          "note": "Verify recovery after the second fix and attach both causal claims to the closure decision."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "cache_change": "contributor—rollback",
+          "residual": "separate pool investigation",
+          "close_when": "p99 returns near 0.90s baseline"
+        }
+      },
+      "limit": "This executed Python trace uses fixed synthetic measurements. It does not query production telemetry, control for confounders, execute a rollback, or establish causal certainty.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "baseline": {
+              "p99_seconds": 0.9
+            },
+            "timeline": {
+              "cache_v3_deploy": "10:05",
+              "latency_alert": "10:08",
+              "p99_seconds": 2.4
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "baseline": {
+              "p99_seconds": 0.9
+            },
+            "timeline": {
+              "cache_v3_deploy": "10:05",
+              "latency_alert": "10:08",
+              "p99_seconds": 2.4
+            },
+            "exposure": {
+              "cache_v3": 2.4,
+              "control": 0.95
+            },
+            "contributor_likely": true
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "baseline": {
+              "p99_seconds": 0.9
+            },
+            "timeline": {
+              "cache_v3_deploy": "10:05",
+              "latency_alert": "10:08",
+              "p99_seconds": 2.4
+            },
+            "exposure": {
+              "cache_v3": 2.4,
+              "control": 0.95
+            },
+            "contributor_likely": true,
+            "rollback": {
+              "after_cache_rollback": 1.55,
+              "residual_above_baseline": 0.65
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "baseline": {
+              "p99_seconds": 0.9
+            },
+            "timeline": {
+              "cache_v3_deploy": "10:05",
+              "latency_alert": "10:08",
+              "p99_seconds": 2.4
+            },
+            "exposure": {
+              "cache_v3": 2.4,
+              "control": 0.95
+            },
+            "contributor_likely": true,
+            "rollback": {
+              "after_cache_rollback": 1.55,
+              "residual_above_baseline": 0.65
+            },
+            "recovery": {
+              "after_pool_fix": 0.92
+            },
+            "decision": {
+              "cache_change": "contributor—rollback",
+              "residual": "separate pool investigation",
+              "close_when": "p99 returns near 0.90s baseline"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "OpenAI: How OpenAI’s Performance Factory keeps ChatGPT fast",
+        "https://openai.com/index/performance-factory/",
+        "Recent primary engineering case; published November 19, 2026. Describes adversarial review of plausible diagnoses, counterfactual testing, human-reviewed fixes, and post-deployment recovery verification."
+      ],
+      [
+        "Netflix TechBlog: Making Failure Diagnosis Reliable with Pensive AI",
+        "https://netflixtechblog.com/making-failure-diagnosis-reliable-with-pensive-ai",
+        "Recent primary data-platform engineering case; published October 26, 2026. Describes bounded evidence extraction, diagnostic contracts, regression datasets, evaluation, caching, tracing, and controlled releases; resolved support threads are useful but imperfect ground truth."
+      ],
+      [
+        "Google SRE Book: Monitoring Distributed Systems",
+        "https://sre.google/sre-book/monitoring-distributed-systems/",
+        "Established primary practitioner foundation. Distinguishes symptoms from causes and black-box from white-box monitoring; checked December 4, 2026."
+      ]
+    ],
+    "visual_explanation": "The four lanes keep the 0.90-second baseline fixed while evidence accumulates. The control lane tests exposure, the after-test lane shows partial rollback and final recovery, and the status card deliberately changes from plausible to contributor to split diagnosis rather than jumping straight to one root cause.",
+    "written_questions": [
+      "Choose a recent platform incident. Write one causal claim and three predictions it makes about an unexposed cohort, rollback, or recovery baseline.",
+      "Define a tolerance for ‘recovered’ before the next incident. Name the metric, window, cohort, and owner who decides whether a residual becomes separate work."
+    ],
+    "source_checked_on": "2026-12-04"
+  }
+]
