@@ -1,0 +1,255 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Serialize the invariant—not the whole system",
+    "goal": "Shrink coordination to the smallest state that must agree, while preserving an explicit path for rare cross-key invariants.",
+    "tag": "Distinguished Engineer · coordination scope · control-plane scale",
+    "concept": "<p>Imagine a library where one librarian must finish every checkout before the next patron anywhere in the building can borrow a book. The rule prevents two people taking the same copy, but it also makes unrelated shelves wait. The real invariant belongs to each copy, not the entire library.</p><p>Distributed control planes make the same mistake when they use one global lock because it is easy to reason about. Correctness may be strong, but one slow replica or hot tenant queues unrelated work. The design question is: <strong>which state must be ordered together?</strong> If the invariant is per dataset, branch, account, or shard, coordinate at that boundary. If two keys genuinely share an invariant, give that operation an explicit multi-key path rather than silently widening every write back to a global lock.</p><p><strong>New development.</strong> GitHub reported in November 2026 that its new Git storage design stores immutable Git objects independently and orders reference updates with a Reference Compare-and-Swap service. GitHub says internal testing supported 5,000 concurrent agents and 7,200 pushes per second to one repository. Those are vendor-reported preview results, not a general benchmark for data catalogs or your platform.</p>",
+    "example": "<p>A synthetic data-contract control plane receives eight writes across four products: three for <code>orders</code>, two for <code>customers</code>, two for <code>fraud</code>, and one for <code>pricing</code>. Each replicated compare-and-swap takes 25 ms. A catalog-wide lock takes 200 ms because all eight writes queue. Two coarse segments reduce the makespan to 125 ms, but unrelated products still collide.</p><p>Per-product compare-and-swap lets independent products progress together; only the three <code>orders</code> writes queue, so the makespan falls to 75 ms. But speed is not the whole answer. A customer-deletion contract and fraud-retention contract share a compliance invariant. Treating them as unrelated could expose a half-applied policy. The final design keeps per-product ordering as the default and uses one explicit joint transaction for that pair—small coordination for the rare invariant, not a global lock for every write.</p>",
+    "use_case": {
+      "when": "Use coordination-scope analysis when a metadata catalog, schema registry, deployment controller, workflow scheduler, or agent commit service becomes slow because one lock or leader serializes unrelated tenants or keys.",
+      "example": "An enterprise control plane updates Delta table contracts, Kafka subject versions, and Snowflake sharing policies. Most updates are independent by data product; a few compliance operations span two products and need an explicit joint fence.",
+      "decision": "Write the invariant first. Use per-key compare-and-swap when keys are independent, keep immutable payloads outside the serialized metadata path, and route true multi-key changes through a bounded transaction or workflow. Measure hot-key skew and conflict retries before claiming linear scale."
+    },
+    "practice": "Move through four scheduling designs. Before revealing each one, predict which writes block, the makespan, and whether the customer-deletion/fraud-retention invariant can be half-applied.",
+    "boundary": "This is an original local JavaScript teaching model backed by the same fixed eight-write schedule used in the executed Python replay. It is not GitHub Ref-CAS, a catalog benchmark, or a distributed consensus implementation. It ignores network variance, quorum failures, retries, starvation, replica recovery, clock uncertainty, hot-key bursts, storage costs, and multi-region failover. Per-key ordering improves concurrency only when work is spread across keys; a single hot key remains serialized, and cross-key invariants still need an explicit correctness mechanism.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.coord-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0}.coord-metric{background:#102d31;border:2px solid #557f7b;border-radius:11px;padding:11px}.coord-metric strong{display:block;color:#d6f4b5;font-size:1.45rem}.queue-lanes{display:grid;gap:10px;margin:18px 0}.queue-lane{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center}.queue-track{display:flex;min-height:39px;background:#24484c;border-radius:9px;overflow:hidden}.queue-slot{min-width:11%;padding:8px 5px;border-right:2px solid #102d31;background:#79d18d;color:#0b2728;font-weight:800;text-align:center}.queue-slot.joint{background:#ffd084}.coord-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.coord-risk{color:#ffd2aa}@media(max-width:720px){.coord-metrics{grid-template-columns:1fr 1fr}.queue-lane{grid-template-columns:1fr}}@media(max-width:430px){.coord-metrics{grid-template-columns:1fr}}</style><div id=\"world\"><label>coordination design <select id=\"coordCase\"><option value=\"global\">1 · catalog-wide lock</option><option value=\"segment\">2 · two coarse segments</option><option value=\"keyed\">3 · per-product CAS only</option><option value=\"scoped\">4 · per-product + joint invariant</option></select></label><div id=\"coordWorld\" class=\"world\"></div></div>",
+    "js": "const coordCases={global:{lanes:{global:['O1','C1','F1','O2','P1','C2','O3','F2']},makespan:200,parallel:1,blocked:7,safe:'yes',status:'CORRECT, GLOBALLY SERIAL',decision:'Every product pays for one catalog-wide invariant.'},segment:{lanes:{'segment A':['O1','F1','O2','O3','F2'],'segment B':['C1','P1','C2']},makespan:125,parallel:2,blocked:4,safe:'yes',status:'BETTER, STILL COLLIDING',decision:'Hash collisions make unrelated products wait.'},keyed:{lanes:{orders:['O1','O2','O3'],customers:['C1','C2'],fraud:['F1','F2'],pricing:['P1']},makespan:75,parallel:4,blocked:2,safe:'no',status:'FAST, CROSS-KEY RISK',decision:'Independent keys scale, but C2 and F2 can expose a half-applied policy.'},scoped:{lanes:{orders:['O1','O2','O3'],customers:['C1','C2+F2'],fraud:['F1','C2+F2'],pricing:['P1']},makespan:75,parallel:4,blocked:2,safe:'yes',status:'COORDINATION MATCHES INVARIANT',decision:'Per-product CAS is the default; the compliance pair uses one explicit joint fence.'}};function paintCoord(){const c=coordCases[coordCase.value];coordWorld.innerHTML='<div class=coord-metrics><div class=coord-metric>makespan<strong>'+c.makespan+' ms</strong></div><div class=coord-metric>parallel lanes<strong>'+c.parallel+'</strong></div><div class=coord-metric>unrelated writes blocked<strong>'+c.blocked+'</strong></div><div class=coord-metric>cross-key safe<strong>'+c.safe+'</strong></div></div><div class=queue-lanes>'+Object.entries(c.lanes).map(([lane,slots])=>'<div class=queue-lane><strong>'+lane+'</strong><div class=queue-track>'+slots.map(x=>'<div class=\"queue-slot '+(x.includes('+')?'joint':'')+'\">'+x+'</div>').join('')+'</div></div>').join('')+'</div><p class=coord-risk>Prediction check: which invariant forces two keys to agree?</p><p class=coord-card><strong>'+c.status+'</strong><br>'+c.decision+'</p>'}coordCase.onchange=paintCoord;paintCoord();",
+    "questions": [
+      [
+        "Eight writes touch four independent products, but one catalog lock serializes all of them. What should you identify before changing the lock?",
+        [
+          "The exact invariant and smallest state that must be ordered together",
+          "The fastest database available",
+          "A way to remove all consistency checks"
+        ],
+        0,
+        "Concurrency is safe only after the invariant boundary is explicit. The goal is smaller coordination, not weaker correctness."
+      ],
+      [
+        "Why can two hash segments still create avoidable waiting?",
+        [
+          "Unrelated keys that hash to the same segment share a queue",
+          "Segments eliminate replication",
+          "Every read must acquire both segment locks"
+        ],
+        0,
+        "Coarse partitioning raises throughput but preserves false contention within each segment."
+      ],
+      [
+        "Per-product CAS makes the schedule fast, but customer deletion and fraud retention must change together. What is the right boundary?",
+        [
+          "Keep per-product ordering for normal writes and use an explicit joint mechanism for that invariant",
+          "Restore the global lock for every catalog write",
+          "Accept half-applied compliance state because it is rare"
+        ],
+        0,
+        "The exceptional operation should pay the coordination cost. Unrelated writes should not inherit it."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "writes=['orders','customers','fraud','orders','pricing','customers','orders','fraud']; rtt_ms=25; global_finish_ms=len(writes)*rtt_ms; global_blocked=len(writes)-1",
+          "note": "A catalog-wide lock schedules all eight writes on one lane, so unrelated work waits 200 ms for the slowest queue."
+        },
+        {
+          "code": "segments={'A':['orders','fraud'],'B':['customers','pricing']}; segment_counts={s:sum(w in keys for w in writes) for s,keys in segments.items()}; segment_finish_ms=max(segment_counts.values())*rtt_ms",
+          "note": "Two segments allow two lanes, but orders and fraud still collide in a five-write queue."
+        },
+        {
+          "code": "from collections import Counter\nper_key=Counter(writes); per_key_finish_ms=max(per_key.values())*rtt_ms; cross_key_safe=False",
+          "note": "Per-product compare-and-swap reduces the makespan to the hottest key: three orders writes, or 75 ms."
+        },
+        {
+          "code": "joint_fence={'keys':['customers','fraud'],'operation':'delete-retention-policy','atomic':True}; decision={'default':'per-product CAS','exception':'explicit joint fence','makespan_ms':75,'cross_key_safe':True}",
+          "note": "Add a bounded joint path for the one compliance invariant without widening every write back to the catalog lock."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "default": "per-product CAS",
+          "exception": "explicit joint fence",
+          "makespan_ms": 75,
+          "cross_key_safe": true
+        }
+      },
+      "limit": "This executed Python trace computes a deterministic queue model. It does not run consensus, issue catalog writes, measure network latency, or prove correctness under failures.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "writes": [
+              "orders",
+              "customers",
+              "fraud",
+              "orders",
+              "pricing",
+              "customers",
+              "orders",
+              "fraud"
+            ],
+            "rtt_ms": 25,
+            "global_finish_ms": 200,
+            "global_blocked": 7
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "writes": [
+              "orders",
+              "customers",
+              "fraud",
+              "orders",
+              "pricing",
+              "customers",
+              "orders",
+              "fraud"
+            ],
+            "rtt_ms": 25,
+            "global_finish_ms": 200,
+            "global_blocked": 7,
+            "segments": {
+              "A": [
+                "orders",
+                "fraud"
+              ],
+              "B": [
+                "customers",
+                "pricing"
+              ]
+            },
+            "segment_counts": {
+              "A": 5,
+              "B": 3
+            },
+            "segment_finish_ms": 125
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "writes": [
+              "orders",
+              "customers",
+              "fraud",
+              "orders",
+              "pricing",
+              "customers",
+              "orders",
+              "fraud"
+            ],
+            "rtt_ms": 25,
+            "global_finish_ms": 200,
+            "global_blocked": 7,
+            "segments": {
+              "A": [
+                "orders",
+                "fraud"
+              ],
+              "B": [
+                "customers",
+                "pricing"
+              ]
+            },
+            "segment_counts": {
+              "A": 5,
+              "B": 3
+            },
+            "segment_finish_ms": 125,
+            "per_key": {
+              "orders": 3,
+              "customers": 2,
+              "fraud": 2,
+              "pricing": 1
+            },
+            "per_key_finish_ms": 75,
+            "cross_key_safe": false
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "writes": [
+              "orders",
+              "customers",
+              "fraud",
+              "orders",
+              "pricing",
+              "customers",
+              "orders",
+              "fraud"
+            ],
+            "rtt_ms": 25,
+            "global_finish_ms": 200,
+            "global_blocked": 7,
+            "segments": {
+              "A": [
+                "orders",
+                "fraud"
+              ],
+              "B": [
+                "customers",
+                "pricing"
+              ]
+            },
+            "segment_counts": {
+              "A": 5,
+              "B": 3
+            },
+            "segment_finish_ms": 125,
+            "per_key": {
+              "orders": 3,
+              "customers": 2,
+              "fraud": 2,
+              "pricing": 1
+            },
+            "per_key_finish_ms": 75,
+            "cross_key_safe": false,
+            "joint_fence": {
+              "keys": [
+                "customers",
+                "fraud"
+              ],
+              "operation": "delete-retention-policy",
+              "atomic": true
+            },
+            "decision": {
+              "default": "per-product CAS",
+              "exception": "explicit joint fence",
+              "makespan_ms": 75,
+              "cross_key_safe": true
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "GitHub Engineering: Inside GitHub’s new Git storage architecture",
+        "https://github.blog/engineering/architecture-optimization/inside-githubs-new-git-storage-architecture/",
+        "Recent primary engineering case; published November 5, 2026. Describes immutable object storage, Reference Compare-and-Swap, independently ordered references, disposable virtual replicas, and vendor-reported internal scale tests. Limited private preview results are contextual, not universal."
+      ],
+      [
+        "GitHub Engineering: The bridge to agent-scale Git infrastructure",
+        "https://github.blog/engineering/architecture-optimization/the-bridge-to-agent-scale-git-infrastructure/",
+        "Recent primary migration case; published October 21, 2026. Explains why repository-wide serialization made the slowest healthy replica bound every write and reports 3–4× higher throughput for different-reference writes in internal realistic tests."
+      ],
+      [
+        "AWS Well-Architected: Use bulkhead architectures to limit scope of impact",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10-bp03.html",
+        "Current official architecture guidance checked December 6, 2026. Recommends independent bounded cells so shared-component failure does not spread across the workload; used here as a broader fault-isolation foundation."
+      ]
+    ],
+    "visual_explanation": "The queue lanes keep the same eight writes and 25 ms operation cost while only coordination scope changes. The global queue makes false contention visible; per-product lanes expose the hot key; the amber joint slot shows exactly where a cross-product invariant earns extra coordination without slowing every other write.",
+    "written_questions": [
+      "Pick one shared control-plane lock in your platform. State the invariant it protects, the smallest safe key, the hottest-key risk, and one metric that would reveal false contention.",
+      "Name one operation that truly spans two keys. Design its explicit coordination path, failure recovery, and audit evidence without reintroducing a global lock for normal writes."
+    ],
+    "source_checked_on": "2026-12-06"
+  }
+]
