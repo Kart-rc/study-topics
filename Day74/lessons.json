@@ -1,0 +1,252 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Choose useful work before overload chooses randomly",
+    "goal": "Design admission control that protects critical work, preserves recovery headroom, and prevents retries from turning an overload into a self-sustaining failure.",
+    "tag": "Distinguished Engineer · admission control · overload policy",
+    "concept": "<p>Imagine an elevator rated for ten people. Letting twenty people squeeze in is not fairness: the elevator stalls and nobody arrives. A door attendant who admits ten people keeps useful movement going. A good attendant does one more thing—during an emergency, they reserve space for firefighters instead of filling every slot with ordinary trips.</p><p>A service behaves the same way. Once offered work exceeds tested capacity, an unbounded queue converts excess demand into latency. Clients time out, retry, and add still more demand. <strong>Admission control is a product decision expressed as a control loop:</strong> decide which work matters now, reject or defer excess work before it consumes scarce resources, and leave enough headroom for health checks, completion calls, failover, and recovery. A single flat throttle is safer than collapse, but it can still reject recovery traffic at random. Criticality-aware admission protects the work that keeps the platform alive.</p><p><strong>Foundation.</strong> AWS describes load shedding as rejecting excess requests so accepted work retains low latency and goodput. Google SRE describes standardized criticality classes and earlier rejection of lower-criticality work under load. <strong>Current operational evidence.</strong> GitHub reported in March 2026 that rapid load growth, architectural coupling, and inadequate load-shedding safeguards contributed to broad availability incidents. That report is a vendor incident statement, not proof that one admission algorithm fits every platform.</p>",
+    "example": "<p>A synthetic data-platform control API can safely complete 80 requests per second. Monday recovery brings 30 critical checkpoint repairs, 40 standard scheduled runs, and 50 deferrable backfills each second: 120 offered requests.</p><p>With no gate, the queue grows by 40 requests each second. After ten seconds it holds 400 requests—five seconds of work even if arrivals stop. A flat 80-request throttle keeps the queue at zero, but in this fixed example it rejects 10 critical repairs along with ordinary work. Priority admission accepts all 30 critical and 40 standard requests plus 10 backfills, yet leaves no recovery margin. The final policy targets 70 requests: it accepts 30 critical, 35 standard, and 5 backfills; defers 50; preserves 10 requests per second of headroom; and permits only two controlled retries per second.</p><p>The last design deliberately sacrifices optional throughput. Its success criterion is not “accept everything”; it is “keep the most valuable work useful while the system is impaired.”</p>",
+    "use_case": {
+      "when": "Use admission-control design when an API, Kafka consumer gateway, Spark job controller, metadata service, or model-serving endpoint can receive more concurrent or queued work than its tested bottleneck can finish within client deadlines.",
+      "example": "A shared AWS data platform must keep checkpoint repair, schema safety checks, and incident controls available while scheduled transformations and replayable backfills compete for the same catalog and database capacity.",
+      "decision": "Measure the actual limiting resource, define a small cross-service criticality vocabulary, shed before expensive work, reserve tested recovery headroom, bound queues by age and size, and give clients explicit retry guidance with budgets and jitter. Audit who was admitted and rejected; a policy that cannot explain its choices is an outage risk."
+    },
+    "practice": "Move through four overload policies. Before revealing each state, predict queue growth, which class loses work, and whether the platform still has capacity to recover.",
+    "boundary": "This is an original local JavaScript teaching model backed by the same fixed rates used in the executed Python replay. It is not AWS API Gateway, a production queue, a GitHub control, or a capacity benchmark. It assumes constant one-unit request cost and deterministic arrivals; it ignores burst distributions, concurrency, service-time variance, dependency-specific limits, fairness within a class, multi-region routing, cancellation cost, and malicious clients. Real admission should use measured resource signals rather than requests per second alone, because requests can have very different costs.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.admit-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0}.admit-metric{background:#102d31;border:2px solid #557f7b;border-radius:11px;padding:11px}.admit-metric strong{display:block;color:#d6f4b5;font-size:1.4rem}.admit-flow{display:grid;grid-template-columns:1fr 44px 1fr 44px 1fr;gap:8px;align-items:center;margin:18px 0}.admit-box{border:2px solid #557f7b;border-radius:12px;padding:12px;background:#24484c}.admit-box.good{border-color:#79d18d}.admit-box.warn{border-color:#ffd084}.admit-box.bad{border-color:#ff9e8f}.admit-arrow{text-align:center;font-size:1.4rem;font-weight:900}.class-bars{display:grid;gap:8px}.class-bar{display:grid;grid-template-columns:88px 1fr 56px;gap:8px;align-items:center}.class-track{height:24px;background:#17393d;border-radius:8px;overflow:hidden}.class-fill{height:100%;background:#79d18d}.class-fill.deferred{background:#ffd084}.admit-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.admit-risk{color:#ffd2aa}@media(max-width:760px){.admit-metrics{grid-template-columns:1fr 1fr}.admit-flow{grid-template-columns:1fr}.admit-arrow{transform:rotate(90deg)}}@media(max-width:430px){.admit-metrics{grid-template-columns:1fr}.class-bar{grid-template-columns:78px 1fr 48px}}</style><div id=\"world\"><label>overload policy <select id=\"admitCase\"><option value=\"queue\">1 · accept and queue everything</option><option value=\"flat\">2 · flat throttle at capacity</option><option value=\"priority\">3 · priority to full capacity</option><option value=\"guarded\">4 · priority + recovery headroom</option></select></label><div id=\"admitWorld\" class=\"world\"></div></div>",
+    "js": "const admitCases={queue:{queue:400,delay:'5.0 s',headroom:0,retry:'unbounded',admitted:{critical:30,standard:40,batch:50},deferred:{critical:0,standard:0,batch:0},status:'OVERLOAD CHOOSES RANDOMLY',decision:'The queue grows 40/s; timeouts and retries make every class less useful.',gate:'none'},flat:{queue:0,delay:'0 s',headroom:0,retry:'unspecified',admitted:{critical:20,standard:27,batch:33},deferred:{critical:10,standard:13,batch:17},status:'STABLE, BUT VALUE-BLIND',decision:'A flat cap prevents queue growth but rejects ten critical repairs in this fixed allocation.',gate:'80/s flat'},priority:{queue:0,delay:'0 s',headroom:0,retry:'unspecified',admitted:{critical:30,standard:40,batch:10},deferred:{critical:0,standard:0,batch:40},status:'CRITICAL WORK PROTECTED',decision:'Priority helps, but running at the full 80/s leaves no room for recovery work or cost variance.',gate:'80/s priority'},guarded:{queue:0,delay:'0 s',headroom:10,retry:'2/s',admitted:{critical:30,standard:35,batch:5},deferred:{critical:0,standard:5,batch:45},status:'USEFUL WORK + RECOVERY MARGIN',decision:'Target 70/s, protect critical work, defer 50/s, and bound retries to preserve 10/s of headroom.',gate:'70/s guarded'}};function bars(c){return ['critical','standard','batch'].map(k=>'<div class=class-bar><strong>'+k+'</strong><div class=class-track><div class=class-fill style=\"width:'+Math.round(c.admitted[k]/50*100)+'%\"></div></div><span>'+c.admitted[k]+'/s</span></div><div class=class-bar><span>deferred</span><div class=class-track><div class=\"class-fill deferred\" style=\"width:'+Math.round(c.deferred[k]/50*100)+'%\"></div></div><span>'+c.deferred[k]+'/s</span></div>').join('')}function paintAdmit(){const c=admitCases[admitCase.value];admitWorld.innerHTML='<div class=admit-metrics><div class=admit-metric>queue after 10 s<strong>'+c.queue+'</strong></div><div class=admit-metric>queue delay<strong>'+c.delay+'</strong></div><div class=admit-metric>recovery headroom<strong>'+c.headroom+'/s</strong></div><div class=admit-metric>retry budget<strong>'+c.retry+'</strong></div></div><div class=admit-flow><div class=\"admit-box warn\"><strong>offered 120/s</strong><br>30 critical · 40 standard · 50 batch</div><div class=admit-arrow>→</div><div class=\"admit-box '+(admitCase.value==='queue'?'bad':'good')+'\"><strong>'+c.gate+'</strong><br>admission decision before expensive work</div><div class=admit-arrow>→</div><div class=\"admit-box '+(c.headroom?'good':'warn')+'\"><strong>'+c.status+'</strong><br>'+c.decision+'</div></div><div class=class-bars>'+bars(c)+'</div><p class=admit-risk>Prediction check: which work should remain useful if arrivals stay at 120/s?</p><p class=admit-card><strong>Distinguished Engineer move</strong><br>'+c.decision+'</p>'}admitCase.onchange=paintAdmit;paintAdmit();",
+    "questions": [
+      [
+        "A service can complete 80 requests per second but receives 120. Without admission control, how large is the queue after ten seconds?",
+        [
+          "400 requests",
+          "80 requests",
+          "1,200 requests"
+        ],
+        0,
+        "The backlog grows by 120 − 80 = 40 requests each second; after ten seconds it holds 400."
+      ],
+      [
+        "Why is a flat 80-request throttle insufficient for a shared control plane?",
+        [
+          "It can reject recovery work without considering business or operational criticality",
+          "It always creates an unbounded queue",
+          "It makes request costs identical"
+        ],
+        0,
+        "A flat cap stabilizes volume, but value-blind rejection can remove the very operations needed to restore service."
+      ],
+      [
+        "What is the strongest reason to target 70 rather than the measured capacity of 80?",
+        [
+          "Preserve tested headroom for variance, health, and recovery while bounding retries",
+          "Make the dashboard show lower utilization",
+          "Guarantee that all batch work completes immediately"
+        ],
+        0,
+        "Capacity is not a goal to fill during impairment. Headroom is part of the recovery mechanism."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "arrivals={'critical':30,'standard':40,'batch':50}; capacity=80; offered=sum(arrivals.values()); queue_after_10s=max(0,offered-capacity)*10; drain_delay_s=queue_after_10s/capacity",
+          "note": "Accepting every arrival grows the queue by 40 per second. After ten seconds, 400 queued requests represent five seconds of drain time."
+        },
+        {
+          "code": "flat_admitted={'critical':20,'standard':27,'batch':33}; flat_rejected={k:arrivals[k]-flat_admitted[k] for k in arrivals}; flat_total=sum(flat_admitted.values())",
+          "note": "The fixed flat allocation admits exactly 80 requests, but rejects ten critical repairs because the gate is value-blind."
+        },
+        {
+          "code": "priority_admitted={'critical':30,'standard':40,'batch':10}; priority_deferred={k:arrivals[k]-priority_admitted[k] for k in arrivals}; priority_headroom=capacity-sum(priority_admitted.values())",
+          "note": "Criticality-aware admission protects recovery work and sheds batch, but consuming all 80 units leaves zero headroom."
+        },
+        {
+          "code": "target=70; guarded_admitted={'critical':30,'standard':35,'batch':5}; guarded_deferred={k:arrivals[k]-guarded_admitted[k] for k in arrivals}; retry_budget_per_s=2; decision={'target_rps':target,'admitted':guarded_admitted,'deferred_per_s':sum(guarded_deferred.values()),'headroom_rps':capacity-target,'retry_budget_per_s':retry_budget_per_s}",
+          "note": "The guarded policy admits useful work, defers 50 requests per second, preserves 10 requests per second of headroom, and caps retries at two per second."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "target_rps": 70,
+          "admitted": {
+            "critical": 30,
+            "standard": 35,
+            "batch": 5
+          },
+          "deferred_per_s": 50,
+          "headroom_rps": 10,
+          "retry_budget_per_s": 2
+        }
+      },
+      "limit": "This executed Python trace computes deterministic arithmetic for one synthetic bottleneck. It does not generate traffic, model queueing distributions, exercise AWS services, or validate a production criticality policy.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "arrivals": {
+              "critical": 30,
+              "standard": 40,
+              "batch": 50
+            },
+            "capacity": 80,
+            "offered": 120,
+            "queue_after_10s": 400,
+            "drain_delay_s": 5.0
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "arrivals": {
+              "critical": 30,
+              "standard": 40,
+              "batch": 50
+            },
+            "capacity": 80,
+            "offered": 120,
+            "queue_after_10s": 400,
+            "drain_delay_s": 5.0,
+            "flat_admitted": {
+              "critical": 20,
+              "standard": 27,
+              "batch": 33
+            },
+            "flat_rejected": {
+              "critical": 10,
+              "standard": 13,
+              "batch": 17
+            },
+            "flat_total": 80
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "arrivals": {
+              "critical": 30,
+              "standard": 40,
+              "batch": 50
+            },
+            "capacity": 80,
+            "offered": 120,
+            "queue_after_10s": 400,
+            "drain_delay_s": 5.0,
+            "flat_admitted": {
+              "critical": 20,
+              "standard": 27,
+              "batch": 33
+            },
+            "flat_rejected": {
+              "critical": 10,
+              "standard": 13,
+              "batch": 17
+            },
+            "flat_total": 80,
+            "priority_admitted": {
+              "critical": 30,
+              "standard": 40,
+              "batch": 10
+            },
+            "priority_deferred": {
+              "critical": 0,
+              "standard": 0,
+              "batch": 40
+            },
+            "priority_headroom": 0
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "arrivals": {
+              "critical": 30,
+              "standard": 40,
+              "batch": 50
+            },
+            "capacity": 80,
+            "offered": 120,
+            "queue_after_10s": 400,
+            "drain_delay_s": 5.0,
+            "flat_admitted": {
+              "critical": 20,
+              "standard": 27,
+              "batch": 33
+            },
+            "flat_rejected": {
+              "critical": 10,
+              "standard": 13,
+              "batch": 17
+            },
+            "flat_total": 80,
+            "priority_admitted": {
+              "critical": 30,
+              "standard": 40,
+              "batch": 10
+            },
+            "priority_deferred": {
+              "critical": 0,
+              "standard": 0,
+              "batch": 40
+            },
+            "priority_headroom": 0,
+            "target": 70,
+            "guarded_admitted": {
+              "critical": 30,
+              "standard": 35,
+              "batch": 5
+            },
+            "guarded_deferred": {
+              "critical": 0,
+              "standard": 5,
+              "batch": 45
+            },
+            "retry_budget_per_s": 2,
+            "decision": {
+              "target_rps": 70,
+              "admitted": {
+                "critical": 30,
+                "standard": 35,
+                "batch": 5
+              },
+              "deferred_per_s": 50,
+              "headroom_rps": 10,
+              "retry_budget_per_s": 2
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "AWS Builder Center: Using load shedding to avoid overload",
+        "https://builder.aws.com/content/3Eun1EEyX6p2e3VYNyRLSJzLuMV/using-load-shedding-to-avoid-overload",
+        "Primary engineering foundation published and last modified December 5, 2019; checked December 7, 2026. Explains goodput, rejecting excess work before client timeouts, prioritizing requests, bounded queues, headroom, and the need to test far beyond breakage."
+      ],
+      [
+        "Google SRE Book: Handling Overload",
+        "https://sre.google/sre-book/handling-overload/",
+        "Primary SRE guidance checked December 7, 2026. Describes standardized criticality classes, per-customer limits, utilization-based rejection, bounded retries, and rejecting lower-criticality work earlier under overload."
+      ],
+      [
+        "AWS Well-Architected: Design interactions to mitigate or withstand failures",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05.html",
+        "Current official guidance checked December 7, 2026. Covers throttling above tested capacity, bounded retries with backoff and jitter, failing fast, limiting queues, and pre-tested emergency levers for non-critical load."
+      ],
+      [
+        "GitHub: Addressing GitHub’s recent availability issues",
+        "https://github.blog/news-insights/addressing-githubs-recent-availability-issues-2/",
+        "Recent primary incident report published March 11, 2026; checked December 7, 2026. GitHub attributes instability partly to rapid load growth, coupling, and inadequate safeguards for load shedding and throttling; this is incident evidence, not a universal design prescription."
+      ]
+    ],
+    "visual_explanation": "The lab holds arrivals and capacity fixed while changing only admission policy. The first state highlights queue growth; the flat state shows critical work being rejected; the priority state protects critical work but exposes zero headroom; the guarded state makes the intentional trade visible—50 deferred requests buy 10 units of recovery margin and a two-per-second retry budget.",
+    "written_questions": [
+      "Choose one overloaded path in your platform. Name its real limiting resource, the signal that estimates saturation, three criticality classes, and the work you would reject before it consumes that resource.",
+      "Write an overload contract for one client: response code or error, Retry-After or no-retry guidance, retry budget, jitter, queue-age limit, audit fields, and the recovery-headroom test you would run."
+    ],
+    "source_checked_on": "2026-12-07"
+  }
+]
