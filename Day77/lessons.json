@@ -1,0 +1,181 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A green status must name the generation it actually observed",
+    "goal": "Treat status as evidence about a specific desired-state generation, so automation waits on stale green signals instead of releasing against intent the controller has not processed.",
+    "tag": "Distinguished Engineer · status freshness · control-plane contracts",
+    "concept": "<p>Imagine a restaurant inspection card that says “passed,” but the card belongs to last year’s kitchen. The word is positive. The evidence is stale. Before trusting it, you need both the result and the version of the thing that was inspected.</p><p>Control-plane status has the same problem. A controller may have written <code>Ready=True</code> for generation 7. An operator then changes the desired specification, creating generation 8. Until the controller catches up, the old green condition can remain visible. A gate that reads only <code>Ready</code> can release work against intent that has never been observed.</p><p>The safe predicate is a pair: <strong>the condition is positive and its <code>observedGeneration</code> matches the object’s current <code>metadata.generation</code></strong>. A mismatch means “stale,” not “failed” and not “ready.” <strong>Foundation.</strong> Kubernetes standard conditions define <code>observedGeneration</code> as the generation on which the condition was based. <strong>Current operational example.</strong> Gateway API calls the equality check a staleness-detection checksum. <strong>Recent platform evolution.</strong> Current Kubernetes documentation says Pod observed-generation tracking became stable in v1.35 after first appearing in v1.33. That version detail is an implementation development; the broader status-versioning rule applies only where an API actually exposes and correctly maintains the field.</p>",
+    "example": "<p>A synthetic <code>ReplayPool</code> resource runs Kafka replay workers on EKS. At generation 7, the desired image is <code>worker:v1</code>. Three v1 workers are actually ready, and status says <code>Ready=True, observedGeneration=7</code>. Both a naive gate and a generation-aware gate may release traffic.</p><p>An operator changes the desired image to <code>worker:v2</code>. The API records generation 8 immediately, but the controller has not reconciled yet. Actual workers are still v1, and the old status still says <code>Ready=True, observedGeneration=7</code>. A naive gate reads the green word and releases. A safer gate compares 7 with 8 and returns <code>WAIT_STALE</code>.</p><p>After the controller rolls out v2 and verifies the workers, it writes <code>Ready=True, observedGeneration=8</code>. Only then does the generation-aware gate release. The generation number does not prove the controller’s work is correct; it proves that the reported condition at least refers to the current desired version.</p>",
+    "use_case": {
+      "when": "Use generation-aware gates when one automation depends on status produced asynchronously by another: custom operators, GitOps promotion, data-product provisioning, schema rollout, access-policy reconciliation, or external cloud-resource controllers.",
+      "example": "A platform promotion job should not route a Kafka replay workload to worker:v2 merely because ReplayPool still shows Ready=True from worker:v1. It requires Ready=True for the current generation before releasing traffic.",
+      "decision": "Define every machine-consumed condition as status plus freshness evidence. Compare current generation with observed generation, treat a mismatch as Unknown or waiting, and set a timeout for controller failure. Use a simpler boolean only when the API guarantees that the boolean cannot survive an intent change and documents that contract."
+    },
+    "practice": "Step through a fresh green status, a specification update, a naive release, a generation-aware block, and final convergence. Predict the release decision before revealing each state.",
+    "boundary": "This is an original local JavaScript teaching model backed by the same fixed values used in the executed Python replay. It is not Kubernetes, Gateway API, EKS, Kafka, or a real controller. It assumes generation increases on the relevant spec update, one controller writes status, the controller reports observedGeneration honestly, and the consumer reads one coherent object snapshot. APIs differ: not every status field has observedGeneration, metadata-only changes may not increment generation, and resourceVersion serves different concurrency/freshness purposes. Equality prevents this stale-status mistake; it does not prove the rollout is safe, the health check is meaningful, or the external system is correct.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.gen-grid{display:grid;grid-template-columns:1fr 54px 1fr 54px 1fr;gap:8px;align-items:center;margin:16px 0}.gen-box{min-height:128px;border:2px solid #557f7b;border-radius:12px;padding:12px;background:#24484c}.gen-box.good{border-color:#79d18d}.gen-box.warn{border-color:#ffd084}.gen-box.bad{border-color:#ff9e8f}.gen-arrow{text-align:center;font-size:1.45rem;font-weight:900}.gen-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}.gen-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.gen-metric strong{display:block;color:#d6f4b5;font-size:1.35rem}.gen-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.gen-pair span{padding:8px;border-radius:8px;background:#102d31;border:1px solid #557f7b}.gen-pair .changed{border-color:#ffd084;color:#fff0bd}.gen-workers{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.gen-worker{padding:7px 9px;border-radius:999px;background:#79d18d;color:#102d31;font-weight:900}.gen-worker.old{background:#ffd084}.gen-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.gen-risk{color:#ffd2aa}@media(max-width:760px){.gen-grid{grid-template-columns:1fr}.gen-arrow{transform:rotate(90deg)}.gen-metrics{grid-template-columns:1fr 1fr}}@media(max-width:430px){.gen-metrics,.gen-pair{grid-template-columns:1fr}}</style><div id=\"world\"><label>status moment <select id=\"genCase\"><option value=\"baseline\">1 · generation 7 is fresh and ready</option><option value=\"stale\">2 · spec changes to generation 8</option><option value=\"guard\">3 · generation-aware gate evaluates</option><option value=\"reconciled\">4 · controller observes generation 8</option></select></label><div id=\"genWorld\" class=\"world\"></div></div>",
+    "js": "const genCases={baseline:{generation:7,observed:7,ready:'True',desired:'worker:v1',actual:'worker:v1',naive:'GO',strict:'GO',gap:0,outcome:'FRESH GREEN',detail:'The condition describes the current desired generation.'},stale:{generation:8,observed:7,ready:'True',desired:'worker:v2',actual:'worker:v1',naive:'GO',strict:'WAIT_STALE',gap:1,outcome:'GREEN WORD, OLD EVIDENCE',detail:'The spec changed, but the visible Ready condition still describes generation 7.'},guard:{generation:8,observed:7,ready:'True',desired:'worker:v2',actual:'worker:v1',naive:'GO',strict:'WAIT_STALE',gap:1,outcome:'RELEASE BLOCKED',detail:'Equality is false, so the gate waits even though Ready is still True.'},reconciled:{generation:8,observed:8,ready:'True',desired:'worker:v2',actual:'worker:v2',naive:'GO',strict:'GO',gap:0,outcome:'CURRENT GENERATION READY',detail:'The controller rolled out v2 and wrote a condition based on generation 8.'}};function genWorkers(actual){let h='';for(let i=1;i<=3;i++)h+='<span class=\"gen-worker '+(actual==='worker:v1'?'old':'')+'\">w'+i+' '+actual.split(':')[1]+'</span>';return h}function paintGen(){const c=genCases[genCase.value];const fresh=c.generation===c.observed;genWorld.innerHTML='<div class=gen-metrics><div class=gen-metric>metadata.generation<strong>'+c.generation+'</strong></div><div class=gen-metric>observedGeneration<strong>'+c.observed+'</strong></div><div class=gen-metric>generation gap<strong>'+c.gap+'</strong></div><div class=gen-metric>Ready<strong>'+c.ready+'</strong></div></div><div class=gen-pair><span class=\"'+(genCase.value!=='baseline'?'changed':'')+'\">desired: '+c.desired+'</span><span class=\"'+(!fresh?'changed':'')+'\">actual: '+c.actual+'</span></div><div class=gen-grid><div class=\"gen-box '+(fresh?'good':'warn')+'\"><strong>condition evidence</strong><br>Ready='+c.ready+'<br>based on generation '+c.observed+'</div><div class=gen-arrow>→</div><div class=\"gen-box '+(c.strict==='GO'?'good':'bad')+'\"><strong>release decisions</strong><br>boolean-only: '+c.naive+'<br>generation-aware: '+c.strict+'</div><div class=gen-arrow>→</div><div class=\"gen-box '+(c.actual===c.desired?'good':'warn')+'\"><strong>actual replay workers</strong><div class=gen-workers>'+genWorkers(c.actual)+'</div></div></div><p class=gen-risk>Prediction check: does this green condition describe the current desired generation?</p><p class=gen-card><strong>'+c.outcome+'</strong><br>'+c.detail+'</p>'}genCase.onchange=paintGen;paintGen();",
+    "questions": [
+      [
+        "ReplayPool is generation 8, but Ready=True has observedGeneration 7. What should a generation-aware release gate do?",
+        [
+          "Wait because the green condition is stale",
+          "Release because any True condition is current",
+          "Rewrite metadata.generation back to 7"
+        ],
+        0,
+        "The condition may be positive, but it does not describe generation 8. A safe gate waits for current evidence."
+      ],
+      [
+        "Why require both Ready=True and observedGeneration == metadata.generation?",
+        [
+          "The boolean describes outcome while the equality identifies which desired version was evaluated",
+          "The equality proves every external side effect is correct",
+          "Generation replaces the need for a health condition"
+        ],
+        0,
+        "Status and freshness answer different questions. Neither one is sufficient alone."
+      ],
+      [
+        "Where does this rule stop being sufficient?",
+        [
+          "When the controller reports misleading status, the health check is weak, the API lacks generation semantics, or external reality changes afterward",
+          "Whenever generation and observedGeneration are equal",
+          "Only when more than one worker exists"
+        ],
+        0,
+        "A matching generation prevents stale evidence; it does not prove semantic correctness or continued health."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "pool={'generation':7,'desired_image':'worker:v1','actual_image':'worker:v1','ready':True,'observed_generation':7}; baseline_gate='GO' if pool['ready'] and pool['observed_generation']==pool['generation'] else 'WAIT'",
+          "note": "Generation 7 is both ready and observed. The release decision is based on current evidence."
+        },
+        {
+          "code": "pool['generation']=8; pool['desired_image']='worker:v2'; naive_after_update='GO' if pool['ready'] else 'WAIT'",
+          "note": "The spec update increments generation to eight, but old status remains Ready for generation seven. A boolean-only gate incorrectly says GO."
+        },
+        {
+          "code": "guarded_before='GO' if pool['ready'] and pool['observed_generation']==pool['generation'] else 'WAIT_STALE'; generation_gap=pool['generation']-pool['observed_generation']",
+          "note": "The generation-aware gate sees a gap of one and blocks release without calling the rollout failed."
+        },
+        {
+          "code": "pool['actual_image']='worker:v2'; pool['observed_generation']=8; pool['ready']=True; guarded_after='GO' if pool['ready'] and pool['observed_generation']==pool['generation'] else 'WAIT'; decision={'generation':pool['generation'],'observed_generation':pool['observed_generation'],'naive_after_update':naive_after_update,'guarded_before':guarded_before,'guarded_after':guarded_after}",
+          "note": "After the controller processes generation eight and verifies v2, the fresh positive condition allows release."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "generation": 8,
+          "observed_generation": 8,
+          "naive_after_update": "GO",
+          "guarded_before": "WAIT_STALE",
+          "guarded_after": "GO"
+        }
+      },
+      "limit": "This executed Python trace mutates one dictionary and records deterministic values. It does not run Kubernetes, Gateway API, EKS, Kafka, or a controller, and it does not prove that a matching condition is truthful or sufficient for production release.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "pool": {
+              "generation": 7,
+              "desired_image": "worker:v1",
+              "actual_image": "worker:v1",
+              "ready": true,
+              "observed_generation": 7
+            },
+            "baseline_gate": "GO"
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "pool": {
+              "generation": 8,
+              "desired_image": "worker:v2",
+              "actual_image": "worker:v1",
+              "ready": true,
+              "observed_generation": 7
+            },
+            "baseline_gate": "GO",
+            "naive_after_update": "GO"
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "pool": {
+              "generation": 8,
+              "desired_image": "worker:v2",
+              "actual_image": "worker:v1",
+              "ready": true,
+              "observed_generation": 7
+            },
+            "baseline_gate": "GO",
+            "naive_after_update": "GO",
+            "guarded_before": "WAIT_STALE",
+            "generation_gap": 1
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "pool": {
+              "generation": 8,
+              "desired_image": "worker:v2",
+              "actual_image": "worker:v2",
+              "ready": true,
+              "observed_generation": 8
+            },
+            "baseline_gate": "GO",
+            "naive_after_update": "GO",
+            "guarded_before": "WAIT_STALE",
+            "generation_gap": 1,
+            "guarded_after": "GO",
+            "decision": {
+              "generation": 8,
+              "observed_generation": 8,
+              "naive_after_update": "GO",
+              "guarded_before": "WAIT_STALE",
+              "guarded_after": "GO"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Kubernetes API reference: Condition (meta/v1)",
+        "https://kubernetes.io/docs/reference/kubernetes-api/definitions/condition-v1-meta/",
+        "Current primary documentation checked December 10, 2026. Defines observedGeneration as the metadata generation on which a condition was based and gives the stale 12-versus-9 example."
+      ],
+      [
+        "Kubernetes documentation: Custom Resources",
+        "https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/",
+        "Current primary documentation checked December 10, 2026. Describes declarative custom controllers, spec/status responsibility separation, and generation increments for custom-resource data changes when status is separated."
+      ],
+      [
+        "Gateway API documentation: Troubleshooting and Status",
+        "https://gateway-api.sigs.k8s.io/docs/concepts/troubleshooting/",
+        "Current official SIG documentation checked December 10, 2026. Requires checking condition observedGeneration against metadata.generation and describes the comparison as a staleness-detection checksum."
+      ],
+      [
+        "Kubernetes documentation: Resize CPU and Memory Resources assigned to Containers",
+        "https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/",
+        "Current primary documentation checked December 10, 2026. Documents top-level Pod status.observedGeneration and says Pod observed-generation tracking is stable since Kubernetes v1.35 after first availability in v1.33."
+      ]
+    ],
+    "visual_explanation": "The visual answers whether a green condition is current. At generation 7, desired, actual, and observed generation agree. After the desired image changes to v2, metadata reaches generation 8 while actual workers and the Ready condition remain on generation 7; the boolean-only gate says GO, but the generation-aware gate says WAIT_STALE. Once actual workers become v2 and observedGeneration becomes 8, the strict gate changes to GO.",
+    "written_questions": [
+      "Choose one asynchronous status in your platform. Write the exact release predicate, including the desired version, observed version, positive condition, and timeout behavior.",
+      "Describe an incident in which a green status could outlive the intent it described. State what version evidence would expose the stale signal and what the consumer should do while waiting."
+    ],
+    "source_checked_on": "2026-12-10"
+  }
+]
