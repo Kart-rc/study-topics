@@ -1,0 +1,197 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "No errors is not a green canary when almost nothing ran",
+    "goal": "Add an evidence floor and an explicit inconclusive outcome to progressive delivery, so a quiet canary cannot promote a change before it has had a real chance to fail.",
+    "tag": "Distinguished Engineer · canary evidence · release governance",
+    "concept": "<p>Imagine tasting one spoonful from a large pot of soup. Finding no peppercorn in that spoon does not prove the pot has no peppercorns. It may only mean the sample was tiny.</p><p>A canary release can make the same mistake. Suppose a new Kafka replay worker processes 20 events and reports zero errors. Its observed error rate is <code>0 / 20 = 0%</code>, so a threshold-only gate may say “pass.” But if the worker’s real error probability were 5%, the chance of seeing zero errors in the first 20 events would still be <code>0.95^20 ≈ 35.85%</code>. The apparently clean run is weak evidence.</p><p>The release contract needs three outcomes: <strong>pass, fail, and inconclusive</strong>. Evaluate quality only after a minimum exposure appropriate to the failure mode—events, partitions, tenants, duration, load shape, or complete work units. Before that floor, wait. <strong>Foundation.</strong> Google’s SRE Workbook says a representative canary needs enough traffic and duration for the system to react negatively. <strong>Current mechanism.</strong> Argo Rollouts models an explicit Inconclusive state when neither success nor failure criteria are satisfied. <strong>Published practice, not new research.</strong> Netflix’s Kayenta compares baseline and canary metrics statistically; this lesson uses a much smaller binomial teaching calculation and does not reproduce Kayenta’s judge.</p>",
+    "example": "<p>A synthetic <code>worker:v2</code> canary handles Kafka replay events. Production normally allows at most a 1.5% error rate. The platform’s illustrative evidence floor is 200 events for this homogeneous test stream.</p><p>After 20 events, v2 has zero errors. A naive rule checks only <code>error_rate &lt;= 1.5%</code> and returns <code>PASS</code>. The evidence-aware rule checks exposure first and returns <code>INCONCLUSIVE</code>. That is not a failure: the system keeps the small canary running instead of promoting or rolling it back.</p><p>At 200 events, v2 has accumulated 10 errors—5%. The same rule now returns <code>FAIL</code> and stops promotion. After a fix, <code>worker:v2.1</code> handles 200 events with two errors—1%—and returns <code>PASS</code>. The number 200 is intentionally local to this toy; production teams should derive evidence floors from traffic diversity, effect size, risk, variance, and error-budget cost rather than copy it.</p>",
+    "use_case": {
+      "when": "Use an evidence floor when promotion depends on rare or delayed signals: Kafka deserialization errors, schema incompatibilities, Spark executor failures, tail latency, memory growth, tenant-specific access failures, or end-to-end batch completion.",
+      "example": "A new replay worker may process only easy events during its first minute. The release gate waits until the canary has covered enough events and time—or a complete long-running work unit—before treating a low error rate as a pass.",
+      "decision": "Define the failure you need to detect, choose representative exposure dimensions, and make insufficient evidence return INCONCLUSIVE. Keep hard safety failures able to stop early. Prefer a simple, explainable floor first; adopt control-versus-canary statistical analysis when variance, baseline drift, or multiple metrics make fixed thresholds misleading."
+    },
+    "practice": "Step through a clean but tiny sample, the hidden miss probability, a mature bad canary, and a mature fixed canary. Predict PASS, FAIL, or INCONCLUSIVE before revealing each state.",
+    "boundary": "This is an original local JavaScript teaching model backed by the same fixed values used in the executed Python replay. It is not Argo Rollouts, Kayenta, Kafka, EKS, or a statistical canary service. Events are assumed independent and identically distributed, the illustrative hidden defect rate is fixed at 5%, and the 200-event floor is authored for this toy. Real traffic is correlated and heterogeneous; defects can depend on tenants, partitions, payloads, time, load, or long work-unit duration. Zero observed errors and a minimum count do not establish safety. A real canary should compare with a control, guard absolute SLOs, cover representative conditions, and include immediate abort criteria for severe failures.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.canary-grid{display:grid;grid-template-columns:1fr 52px 1fr 52px 1fr;gap:8px;align-items:center;margin:16px 0}.canary-box{min-height:132px;border:2px solid #557f7b;border-radius:12px;padding:12px;background:#24484c}.canary-box.good{border-color:#79d18d}.canary-box.warn{border-color:#ffd084}.canary-box.bad{border-color:#ff9e8f}.canary-arrow{text-align:center;font-size:1.45rem;font-weight:900}.canary-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}.canary-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.canary-metric strong{display:block;color:#d6f4b5;font-size:1.35rem}.exposure-label{display:flex;justify-content:space-between;gap:10px;margin-top:10px}.exposure-track{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:7px 0}.exposure-bin{height:24px;border:1px solid #557f7b;border-radius:3px;background:#102d31}.exposure-bin.filled{background:#79d18d}.exposure-bin.error{background:#ff9e8f}.rate-wrap{position:relative;height:34px;background:#102d31;border-radius:7px;margin-top:10px;overflow:hidden}.rate-bar{height:100%;background:#79d18d}.rate-bar.bad{background:#ff9e8f}.rate-line{position:absolute;left:30%;top:0;bottom:0;border-left:3px dashed #ffd084}.canary-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.canary-risk{color:#ffd2aa}@media(max-width:760px){.canary-grid{grid-template-columns:1fr}.canary-arrow{transform:rotate(90deg)}.canary-metrics{grid-template-columns:1fr 1fr}}@media(max-width:430px){.canary-metrics{grid-template-columns:1fr}.exposure-track{gap:2px}}</style><div id=\"world\"><label>canary evidence <select id=\"canaryCase\"><option value=\"thin\">1 · v2 has 20 clean events</option><option value=\"risk\">2 · calculate what 20 clean events miss</option><option value=\"bad\">3 · v2 reaches 200 events</option><option value=\"fixed\">4 · v2.1 reaches 200 events</option></select></label><div id=\"canaryWorld\" class=\"world\"></div></div>",
+    "js": "const canaryCases={thin:{version:'v2',events:20,errors:0,rate:0,naive:'PASS',evidence:'INCONCLUSIVE',miss:35.85,outcome:'CLEAN, BUT TOO SMALL',detail:'Only 10% of the 200-event evidence floor has run.'},risk:{version:'v2',events:20,errors:0,rate:0,naive:'PASS',evidence:'INCONCLUSIVE',miss:35.85,outcome:'ZERO CAN HIDE A DEFECT',detail:'A true 5% defect still produces zero errors in 20 events about 35.85% of the time.'},bad:{version:'v2',events:200,errors:10,rate:5,naive:'FAIL',evidence:'FAIL',miss:0,outcome:'BAD CANARY REVEALED',detail:'After representative exposure, 10/200 = 5%, above the 1.5% threshold.'},fixed:{version:'v2.1',events:200,errors:2,rate:1,naive:'PASS',evidence:'PASS',miss:0,outcome:'ENOUGH EVIDENCE TO PASS',detail:'The fixed candidate reaches the floor and stays below the local error threshold.'}};function exposureBins(c){const filled=Math.min(20,Math.ceil(c.events/10));let h='';for(let i=0;i<20;i++)h+='<span class=\"exposure-bin '+(i<filled?'filled':'')+'\"></span>';return h}function paintCanary(){const c=canaryCases[canaryCase.value];const decisionClass=c.evidence==='PASS'?'good':c.evidence==='FAIL'?'bad':'warn';canaryWorld.innerHTML='<div class=canary-metrics><div class=canary-metric>events<strong>'+c.events+' / 200</strong></div><div class=canary-metric>errors<strong>'+c.errors+'</strong></div><div class=canary-metric>observed rate<strong>'+c.rate.toFixed(1)+'%</strong></div><div class=canary-metric>P(zero | 5%)<strong>'+c.miss.toFixed(2)+'%</strong></div></div><div class=exposure-label><span>0 events</span><strong>each block = 10 events</strong><span>200 events</span></div><div class=exposure-track>'+exposureBins(c)+'</div><div class=canary-grid><div class=\"canary-box '+(c.rate<=1.5?'good':'bad')+'\"><strong>'+c.version+' measurement</strong><br>'+c.errors+' errors / '+c.events+' events<div class=rate-wrap><div class=\"rate-bar '+(c.rate>1.5?'bad':'')+'\" style=\"width:'+Math.min(100,c.rate*20)+'%\"></div><span class=rate-line title=\"1.5% threshold\"></span></div><small>1.5% threshold marker</small></div><div class=canary-arrow>→</div><div class=\"canary-box '+(c.naive==='PASS'?'good':'bad')+'\"><strong>threshold-only gate</strong><br>'+c.naive+'<br><small>checks rate only</small></div><div class=canary-arrow>→</div><div class=\"canary-box '+decisionClass+'\"><strong>evidence-aware gate</strong><br>'+c.evidence+'<br><small>checks exposure, then rate</small></div></div><p class=canary-risk>Prediction check: has the canary had a real chance to reveal this failure?</p><p class=canary-card><strong>'+c.outcome+'</strong><br>'+c.detail+'</p>'}canaryCase.onchange=paintCanary;paintCanary();",
+    "questions": [
+      [
+        "worker:v2 has 0 errors after only 20 events; the local floor is 200. What should the evidence-aware gate return?",
+        [
+          "INCONCLUSIVE and keep measuring",
+          "PASS because 0% is below 1.5%",
+          "FAIL because all small samples are bad"
+        ],
+        0,
+        "The observed rate is clean, but exposure is insufficient. Inconclusive preserves the distinction between no defect and no evidence."
+      ],
+      [
+        "Why is 0/20 weak evidence against a 5% defect in this toy?",
+        [
+          "A 5% defect still has about a 35.85% chance of producing zero errors in 20 independent events",
+          "The error-rate threshold becomes 0% for small samples",
+          "Canaries cannot measure errors"
+        ],
+        0,
+        "The binomial no-error probability is 0.95^20. A quiet sample is plausible even when the candidate is bad."
+      ],
+      [
+        "Where does this 200-event rule stop being sufficient?",
+        [
+          "When traffic is correlated or unrepresentative, failures are delayed, or the chosen floor and metrics do not match the risk",
+          "Whenever a canary has more than one metric",
+          "Only when the observed rate is exactly 1.5%"
+        ],
+        0,
+        "Evidence quality depends on the failure mechanism and traffic shape, not one universal event count."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "threshold=0.015; min_events=200; canary={'version':'v2','events':20,'errors':0}; observed_rate=canary['errors']/canary['events']; naive='PASS' if observed_rate<=threshold else 'FAIL'",
+          "note": "The threshold-only gate sees 0/20 and says PASS. It does not ask whether 20 events could reveal the target failure."
+        },
+        {
+          "code": "hidden_defect_rate=0.05; zero_error_probability=(1-hidden_defect_rate)**canary['events']; evidence_gate='INCONCLUSIVE' if canary['events']<min_events else naive",
+          "note": "With a true 5% defect, zero errors in 20 events still occurs about 35.85% of the time. The evidence-aware gate waits."
+        },
+        {
+          "code": "canary.update(events=200,errors=10); mature_rate=canary['errors']/canary['events']; mature_bad='PASS' if mature_rate<=threshold else 'FAIL'",
+          "note": "After 200 events, ten errors expose a 5% rate. The same candidate now fails instead of being promoted from a quiet start."
+        },
+        {
+          "code": "fixed={'version':'v2.1','events':200,'errors':2}; fixed_rate=fixed['errors']/fixed['events']; fixed_decision='PASS' if fixed['events']>=min_events and fixed_rate<=threshold else 'FAIL'; decision={'naive_at_20':naive,'evidence_at_20':evidence_gate,'zero_error_probability_pct':round(zero_error_probability*100,2),'v2_at_200':mature_bad,'v2_1_at_200':fixed_decision}",
+          "note": "The fixed candidate reaches the same exposure floor with a 1% error rate. It earns PASS under the local policy."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "naive_at_20": "PASS",
+          "evidence_at_20": "INCONCLUSIVE",
+          "zero_error_probability_pct": 35.85,
+          "v2_at_200": "FAIL",
+          "v2_1_at_200": "PASS"
+        }
+      },
+      "limit": "This executed Python trace performs a deterministic binomial probability and two threshold decisions. It does not run Kafka, Argo Rollouts, Kayenta, EKS, a control cohort, or a statistical significance test, and 200 is not a universal sample-size recommendation.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "threshold": 0.015,
+            "min_events": 200,
+            "canary": {
+              "version": "v2",
+              "events": 20,
+              "errors": 0
+            },
+            "observed_rate": 0.0,
+            "naive": "PASS"
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "threshold": 0.015,
+            "min_events": 200,
+            "canary": {
+              "version": "v2",
+              "events": 20,
+              "errors": 0
+            },
+            "observed_rate": 0.0,
+            "naive": "PASS",
+            "hidden_defect_rate": 0.05,
+            "zero_error_probability": 0.3584859224085419,
+            "evidence_gate": "INCONCLUSIVE"
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "threshold": 0.015,
+            "min_events": 200,
+            "canary": {
+              "version": "v2",
+              "events": 200,
+              "errors": 10
+            },
+            "observed_rate": 0.0,
+            "naive": "PASS",
+            "hidden_defect_rate": 0.05,
+            "zero_error_probability": 0.3584859224085419,
+            "evidence_gate": "INCONCLUSIVE",
+            "mature_rate": 0.05,
+            "mature_bad": "FAIL"
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "threshold": 0.015,
+            "min_events": 200,
+            "canary": {
+              "version": "v2",
+              "events": 200,
+              "errors": 10
+            },
+            "observed_rate": 0.0,
+            "naive": "PASS",
+            "hidden_defect_rate": 0.05,
+            "zero_error_probability": 0.3584859224085419,
+            "evidence_gate": "INCONCLUSIVE",
+            "mature_rate": 0.05,
+            "mature_bad": "FAIL",
+            "fixed": {
+              "version": "v2.1",
+              "events": 200,
+              "errors": 2
+            },
+            "fixed_rate": 0.01,
+            "fixed_decision": "PASS",
+            "decision": {
+              "naive_at_20": "PASS",
+              "evidence_at_20": "INCONCLUSIVE",
+              "zero_error_probability_pct": 35.85,
+              "v2_at_200": "FAIL",
+              "v2_1_at_200": "PASS"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Google SRE Workbook: Canarying Releases",
+        "https://sre.google/workbook/canarying-releases/",
+        "Foundation from the Google SRE Workbook, published in 2018; current primary page checked December 11, 2026. Says a representative canary needs enough traffic, duration, and workload diversity for negative behavior to appear."
+      ],
+      [
+        "Argo Rollouts documentation: Analysis and Progressive Delivery",
+        "https://argo-rollouts.readthedocs.io/en/latest/features/analysis/",
+        "Current official project documentation checked December 11, 2026. Documents Success, Failure, and Inconclusive outcomes when configured success and failure limits do not settle the analysis."
+      ],
+      [
+        "Spinnaker Kayenta documentation: FAQ",
+        "https://github.com/spinnaker/kayenta/blob/master/docs/faq.md",
+        "Current primary repository documentation checked December 11, 2026. States that the Netflix ACA judge transforms control and experiment metrics and applies a Mann-Whitney U test."
+      ],
+      [
+        "Netflix Technology Blog: Automated Canary Analysis at Netflix with Kayenta",
+        "https://netflixtechblog.com/automated-canary-analysis-at-netflix-with-kayenta-3260bc7acc69",
+        "Published primary engineering case study from 2018; checked December 11, 2026. Describes data validation, metric comparison, confidence-based classification, scoring, and explicit NODATA handling. This is historical published practice, not a new 2026 research result."
+      ]
+    ],
+    "visual_explanation": "The visual answers whether a clean rate has enough exposure behind it. Each block represents ten events on a fixed 0–200 scale. At 20 events, only two blocks are filled: the threshold-only gate passes 0%, but the evidence-aware gate stays INCONCLUSIVE and shows the 35.85% chance that a 5% defect would produce zero observed errors. At 200 events, v2 reveals 10 errors and fails; fixed v2.1 reaches the same floor with two errors and passes.",
+    "written_questions": [
+      "Choose one canary metric in your platform. Define its immediate-abort condition, minimum exposure dimensions, pass threshold, and explicit inconclusive behavior.",
+      "Describe a release that could look clean only because traffic was quiet or unrepresentative. State what workload diversity, duration, or complete work unit must be observed before promotion."
+    ],
+    "source_checked_on": "2026-12-11"
+  }
+]
