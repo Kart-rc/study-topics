@@ -1,0 +1,167 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A code rollback is not a state rollback—make old readers survive new values",
+    "goal": "Separate compute rollback from durable-state recovery, then sequence readers before writers so the rollback target can safely consume values already written by the new release.",
+    "tag": "Distinguished Engineer · rollback safety · durable state",
+    "concept": "<p>Replacing a restaurant menu does not remove orders already sent to the kitchen. A software rollback has the same limit: it can restore yesterday's code while leaving today's database rows, Kafka records, files, and checkpoints in place.</p><p>Suppose a replay service v2 understands two stored statuses: <code>PENDING</code> and <code>READY</code>. Version v3 starts writing <code>READY_V2</code>. Rolling the pods back to v2 changes the code, but the row still contains <code>READY_V2</code>. The old reader now fails with <code>UNKNOWN_STATUS</code>. The deployment tool did exactly what it promised; the recovery design promised too much.</p><p>The safer sequence is <strong>expand → write → contract</strong>. First deploy a compatible reader, v2.5, that accepts both old and new values but still writes the old value. Next allow v3 to write <code>READY_V2</code>. Keep v2.5 as the rollback target while the new value can exist. Only after the rollback window and old consumers are gone should the platform remove legacy support. <strong>Current official guidance.</strong> AWS recommends that data-store changes let previous software versions coexist and says readers normally precede writers during roll-forward. AWS Amplify's current rollback documentation explicitly warns that traffic rollback does not undo migrations. <strong>Inference.</strong> A Kubernetes Deployment rollback restores a prior workload revision; paired with the AWS state guidance, that means external durable state needs its own recovery contract.</p>",
+    "example": "<p>Order 42 begins as <code>{status: READY}</code>. Directly deploying v3 changes the durable row to <code>{status: READY_V2}</code>. The new code reads it successfully. An unrelated latency regression then triggers <code>kubectl rollout undo</code>, restoring v2 pods. The row does not travel backward with the pods, so v2 crashes when it reads Order 42.</p><p>In the safe path, v2.5 is deployed first. It reads <code>READY</code> and <code>READY_V2</code>, mapping both to the same business meaning, but it keeps writing <code>READY</code>. After coexistence and rollback tests pass, v3 begins writing <code>READY_V2</code>. If v3 must be removed, traffic returns to v2.5—not v2—and Order 42 remains readable.</p><p>This does not magically reverse the new state. It keeps service available while the team chooses a forward fix, a compensating migration, or a tested restore. The deployment contract must name both the code target and the state recovery path.</p>",
+    "use_case": {
+      "when": "Use this sequencing whenever a release changes a durable representation: database columns or enum values, Kafka/Protobuf fields, S3 object layouts, Delta table schemas, Spark checkpoints, cache encodings, or workflow state.",
+      "example": "A Kafka replay worker introduces a new status value. Before any producer emits it, every reader—including the declared rollback version, replay jobs, and support tools—must tolerate that value or the release must include a state compensation plan.",
+      "decision": "Inventory what the new version can persist, identify every reader and rollback target, and test mixed-version plus rollback states. Use reader-first additive change when semantics can coexist. If the change destroys information, triggers irreversible side effects, or changes meaning, treat rollback as forward recovery or restore—not a pod-version switch."
+    },
+    "practice": "Predict the stored value and read result through a baseline, a direct v3 write, a broken rollback to v2, and a safe rollback to the pre-deployed v2.5 reader.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same fixed states as the executed Python replay. It does not run Kubernetes, EKS, Kafka, RDS, Amplify, or a migration tool. One enum value stands in for much harder changes. A tolerant parser is insufficient when the new value has different business semantics, a destructive migration has removed information, an external payment or email already happened, replication cannot carry the change, or old consumers exist outside your inventory. Those cases require explicit compensation, restore, dual-write/backfill, versioned contracts, or a forward fix with rehearsed operational steps.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.rollback-flow{display:grid;grid-template-columns:1fr 42px 1fr 42px 1fr;gap:8px;align-items:center;margin:16px 0}.rb-box{min-height:126px;border:2px solid #658e85;border-radius:12px;padding:12px;background:#24484c}.rb-box.good{border-color:#79d18d}.rb-box.bad{border-color:#ff9e8f}.rb-box.warn{border-color:#ffd084}.rb-arrow{text-align:center;font-size:1.35rem;font-weight:900}.rb-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}.rb-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.rb-metric strong{display:block;color:#d6f4b5;font-size:1.15rem;overflow-wrap:anywhere}.compat{width:100%;margin-top:14px}.compat th,.compat td{text-align:center}.compat .yes{background:#315d50;color:#eaffdf}.compat .no{background:#6b3734;color:#ffe7e1}.rb-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.rb-risk{color:#ffd2aa}@media(max-width:760px){.rollback-flow{grid-template-columns:1fr}.rb-arrow{transform:rotate(90deg)}.rb-metrics{grid-template-columns:1fr 1fr}}@media(max-width:430px){.rb-metrics{grid-template-columns:1fr}}</style><div id=\"world\"><label>release state <select id=\"rollbackCase\"><option value=\"baseline\">1 · v2 reads the old value</option><option value=\"newwrite\">2 · v3 writes a new durable value</option><option value=\"broken\">3 · roll code back directly to v2</option><option value=\"safe\">4 · roll code back to compatible v2.5</option></select></label><div id=\"rollbackWorld\" class=\"world\"></div></div>",
+    "js": "const rollbackCases={baseline:{writer:'v2',stored:'READY',reader:'v2',result:'READS READY',decision:'BASELINE SAFE',detail:'Code and durable state share the old contract.',kind:'good'},newwrite:{writer:'v3',stored:'READY_V2',reader:'v3',result:'READS READY_V2',decision:'NEW STATE PERSISTS',detail:'Changing the workload later will not erase this row.',kind:'warn'},broken:{writer:'v3',stored:'READY_V2',reader:'v2',result:'UNKNOWN_STATUS',decision:'CODE ROLLBACK BROKEN',detail:'The old pod returns; the new durable value remains.',kind:'bad'},safe:{writer:'v3',stored:'READY_V2',reader:'v2.5',result:'READS AS READY',decision:'TRAFFIC CAN REVERT',detail:'The reader-first rollback target survives both value versions.',kind:'good'}};function compatibility(reader,value){return reader==='v2'?value==='READY':true}function paintRollback(){const c=rollbackCases[rollbackCase.value];rollbackWorld.innerHTML='<div class=rb-metrics><div class=rb-metric>writer<strong>'+c.writer+'</strong></div><div class=rb-metric>durable row<strong>'+c.stored+'</strong></div><div class=rb-metric>rollback reader<strong>'+c.reader+'</strong></div><div class=rb-metric>read result<strong>'+c.result+'</strong></div></div><div class=rollback-flow><div class=\"rb-box '+(c.writer==='v3'?'warn':'good')+'\"><strong>'+c.writer+' writer</strong><br>writes '+c.stored+'</div><div class=rb-arrow>→</div><div class=\"rb-box warn\"><strong>Order 42 row</strong><br>'+c.stored+'<br><small>survives pod replacement</small></div><div class=rb-arrow>→</div><div class=\"rb-box '+c.kind+'\"><strong>'+c.reader+' reader</strong><br>'+c.result+'</div></div><table class=compat><thead><tr><th>reader</th><th>READY</th><th>READY_V2</th></tr></thead><tbody><tr><td>v2</td><td class=yes>reads</td><td class=no>fails</td></tr><tr><td>v2.5 rollback target</td><td class=yes>reads</td><td class=yes>reads</td></tr><tr><td>v3</td><td class=yes>reads</td><td class=yes>reads</td></tr></tbody></table><p class=rb-risk>Prediction check: after the pod version changes, what still exists in the durable row?</p><p class=rb-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}rollbackCase.onchange=paintRollback;paintRollback();",
+    "questions": [
+      [
+        "v3 has written READY_V2 for Order 42. The deployment rolls pods directly back to v2. What happens?",
+        [
+          "v2 reads READY_V2 and returns UNKNOWN_STATUS",
+          "The database automatically changes READY_V2 back to READY",
+          "The row disappears with the v3 pod"
+        ],
+        0,
+        "The rollout changes compute. The durable row keeps the new value, and v2 does not understand it."
+      ],
+      [
+        "Why deploy v2.5 before allowing v3 to write READY_V2?",
+        [
+          "It makes the declared rollback target able to read both old and new durable values before those values appear",
+          "It makes Kubernetes roll back the database",
+          "It prevents v3 from ever writing"
+        ],
+        0,
+        "Reader-first expansion creates a coexistence window. New writes start only after the fallback reader can survive them."
+      ],
+      [
+        "Where does this compatible-reader pattern stop being enough?",
+        [
+          "When the change destroys information, changes semantics, causes irreversible side effects, or leaves unknown consumers outside the compatibility window",
+          "Whenever the deployment has more than one pod",
+          "Only when the status name contains an underscore"
+        ],
+        0,
+        "Syntax tolerance protects only compatible representations. Irreversible effects and semantic changes need compensation, restore, or forward recovery."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "accepted={'v2':{'PENDING','READY'},'v2.5':{'PENDING','READY','READY_V2'},'v3':{'PENDING','READY','READY_V2'}}; row={'order_id':42,'status':'READY'}; baseline='READS '+row['status'] if row['status'] in accepted['v2'] else 'UNKNOWN_STATUS'",
+          "note": "The baseline reader and stored value use the same contract."
+        },
+        {
+          "code": "row['status']='READY_V2'; new_reader='READS '+row['status'] if row['status'] in accepted['v3'] else 'UNKNOWN_STATUS'",
+          "note": "v3 writes a new durable value. It remains after this process exits."
+        },
+        {
+          "code": "direct_rollback='READS '+row['status'] if row['status'] in accepted['v2'] else 'UNKNOWN_STATUS'",
+          "note": "Rolling compute directly back to v2 does not rewrite the row. The old reader fails."
+        },
+        {
+          "code": "expanded_rollback='READS AS READY' if row['status'] in accepted['v2.5'] else 'UNKNOWN_STATUS'; decision={'baseline':baseline,'after_v3_write':new_reader,'direct_rollback':direct_rollback,'reader_first_rollback':expanded_rollback,'state_after_rollback':row['status']}",
+          "note": "The pre-deployed v2.5 reader survives both formats. State is still READY_V2, so recovery remains a separate decision."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "baseline": "READS READY",
+          "after_v3_write": "READS READY_V2",
+          "direct_rollback": "UNKNOWN_STATUS",
+          "reader_first_rollback": "READS AS READY",
+          "state_after_rollback": "READY_V2"
+        }
+      },
+      "limit": "This executed Python trace checks a fixed compatibility matrix for one synthetic row. It does not execute a Kubernetes rollback, database migration, Kafka producer/consumer, restore, or compensation workflow.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "row": {
+              "order_id": 42,
+              "status": "READY"
+            },
+            "baseline": "READS READY"
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "row": {
+              "order_id": 42,
+              "status": "READY_V2"
+            },
+            "baseline": "READS READY",
+            "new_reader": "READS READY_V2"
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "row": {
+              "order_id": 42,
+              "status": "READY_V2"
+            },
+            "baseline": "READS READY",
+            "new_reader": "READS READY_V2",
+            "direct_rollback": "UNKNOWN_STATUS"
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "row": {
+              "order_id": 42,
+              "status": "READY_V2"
+            },
+            "baseline": "READS READY",
+            "new_reader": "READS READY_V2",
+            "direct_rollback": "UNKNOWN_STATUS",
+            "expanded_rollback": "READS AS READY",
+            "decision": {
+              "baseline": "READS READY",
+              "after_v3_write": "READS READY_V2",
+              "direct_rollback": "UNKNOWN_STATUS",
+              "reader_first_rollback": "READS AS READY",
+              "state_after_rollback": "READY_V2"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "AWS DevOps Guidance: Ensure backwards compatibility for data store and schema changes",
+        "https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/dl.ads.5-ensure-backwards-compatibility-for-data-store-and-schema-changes.html",
+        "Current official AWS guidance checked December 12, 2026. Recommends coexistence of old and new structures, tests fractional deployment/full deployment/rollback, and describes readers-before-writers during roll-forward."
+      ],
+      [
+        "AWS Amplify documentation: Create an instant rollback",
+        "https://docs.aws.amazon.com/amplify/latest/userguide/instant-rollback.html",
+        "Current official AWS documentation checked December 12, 2026. Explicitly states that rollback changes the served deployment but does not undo backend migrations; a new migration or restore is needed for state recovery."
+      ],
+      [
+        "Kubernetes documentation: Update a Deployment Without Downtime",
+        "https://kubernetes.io/docs/tasks/run-application/update-deployment-rolling/",
+        "Current upstream documentation, last modified March 15, 2026 and checked December 12, 2026. Documents rollout undo as restoration of an earlier Deployment revision retained in ReplicaSets. The lesson's distinction between workload revision and external state is an inference when combined with the AWS state guidance."
+      ],
+      [
+        "Amazon RDS documentation: Best practices for blue/green deployments",
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-best-practices.html",
+        "Current official AWS documentation checked December 12, 2026. Warns that green writes can create replication conflicts or unintended production data and recommends replication-compatible schema changes."
+      ]
+    ],
+    "visual_explanation": "The visual answers what survives when code rolls back. It keeps the durable Order 42 row in the center while the writer and reader versions change around it. Direct v3-to-v2 rollback leaves READY_V2 in the row and produces UNKNOWN_STATUS. The reader-first path substitutes v2.5 as the rollback target, so the same persisted value remains readable. The compatibility matrix makes the one failing version/value pair explicit.",
+    "written_questions": [
+      "Choose one production release that writes durable state. Name the prior code target, every value the new writer can leave behind, and the evidence that the prior target can consume those values.",
+      "Draft an expand → write → contract sequence for a Kafka schema, Delta table, or workflow-state change. State the point after which old code is no longer a valid rollback target and the recovery path from then on."
+    ],
+    "source_checked_on": "2026-12-12"
+  }
+]
