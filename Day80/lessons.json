@@ -1,0 +1,212 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A shared table format is not a portable platform—test the catalog contract",
+    "goal": "Split data-format portability from catalog, storage-access, and governance portability, then require executable evidence for every capability the workload actually needs.",
+    "tag": "Distinguished Engineer · Iceberg · portability evidence",
+    "concept": "<p>A standard shipping container can move between ports, but it does not guarantee that every port recognizes the booking, grants crane access, or applies the same customs rules. A shared table format works the same way.</p><p>Suppose a Spark platform stores an Iceberg table in S3. A second engine can parse its data files and table metadata. That proves useful <strong>data-format portability</strong>. It does not yet prove that a new catalog can discover the namespace, load the current table pointer, reject conflicting commits, provide storage access, or preserve the platform's authorization policy.</p><p>Make the portability claim layered and testable: <strong>files → catalog protocol → storage access → policy parity</strong>. The Apache Iceberg table specification standardizes table metadata and requires atomic metadata commits, while noting that the atomic catalog operation itself depends on how the table is tracked. The Iceberg REST protocol adds a common HTTP catalog API, endpoint discovery, commit requirements, and optional access delegation. The project also maintains a REST Compatibility Kit. These are stronger foundations than “both products support Iceberg,” but operational parity still depends on the endpoints, credentials, policies, versions, and semantics your workload uses.</p><p><strong>Current development, not a blanket vendor claim.</strong> The latest Iceberg REST protocol documentation describes advertised endpoints, server-owned conflict validation, optional multi-table commits, credential vending, remote signing, and idempotency support. This lesson uses those protocol concepts to build an original decision trace; it does not certify any catalog implementation.</p>",
+    "example": "<p>A fictional migration keeps <code>s3://lake/orders</code> unchanged while moving the catalog from Atlas-A to Atlas-B. The workload needs five capabilities: read Iceberg files, discover <code>sales.orders</code>, reject a stale concurrent commit, obtain scoped S3 access, and preserve the <code>analyst_read</code> policy.</p><p>The team first opens the table metadata and reads rows through a test engine. One of five capabilities is proven: the data plane is portable. Calling the REST configuration and table routes, then forcing a stale commit, proves discovery and conflict handling: three of five. Exercising short-lived storage access reaches four of five. Only after a denied analyst and an allowed analyst produce the same policy outcome on both catalogs does the decision reach five of five.</p><p>The point is not that every migration needs exactly five tests. The point is that “portable” must name its scope. A read-only analytics move may stop after read and access evidence. A write platform migration also needs commit semantics. A regulated platform must include policy and audit behavior.</p>",
+    "use_case": {
+      "when": "Use this contract when selecting or migrating an Iceberg catalog, adding a second Spark/Flink/Trino engine, separating storage from a vendor control plane, or claiming that an open table format reduces lock-in.",
+      "example": "Your files stay in S3 while a new catalog endpoint is introduced. Before moving production writers, test namespace discovery, table loading, stale-commit rejection, credential refresh for a long Spark job, and representative allow/deny policies—not only SELECT from one snapshot.",
+      "decision": "List the capabilities each workload consumes, classify each as format, catalog, access, or governance, and require observed evidence at the target. Scope the claim honestly: read portable, write portable, or operationally portable. Prefer the standard REST protocol and its compatibility kit where they fit, then add organization-specific security and performance tests."
+    },
+    "practice": "Move through four evidence states. Predict whether the migration is ready after proving only file reads, REST discovery/commit behavior, storage access, and finally policy parity.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same five fixed requirements as the executed Python replay. It does not start Spark, Flink, Trino, S3, an Iceberg REST server, Atlas-A, or Atlas-B; the two catalog names are fictional. Binary pass/fail boxes omit protocol versions, optional endpoints, latency, scale, branches/tags, views, audit export, credential expiry, retry semantics, and partial failures. Passing the Apache REST Compatibility Kit would establish protocol conformance within its scope, not parity for vendor-specific governance or every workload behavior.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.port-score{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.port-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.port-metric strong{display:block;color:#d6f4b5;font-size:1.2rem}.gate-row{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:15px 0}.gate{min-height:100px;border:2px solid #557f7b;border-radius:10px;padding:9px;background:#24484c;overflow-wrap:anywhere}.gate.on{border-color:#79d18d;background:#315d50}.gate.off{border-color:#ff9e8f}.gate small{display:block}.layer-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:stretch}.layer{border:2px solid #557f7b;border-radius:11px;padding:11px;background:#24484c}.layer.active{border-color:#ffd084}.port-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.port-risk{color:#ffd2aa}@media(max-width:760px){.gate-row{grid-template-columns:1fr 1fr}.layer-flow{grid-template-columns:1fr 1fr}.port-score{grid-template-columns:1fr}}@media(max-width:430px){.gate-row,.layer-flow{grid-template-columns:1fr}}</style><div id=\"world\"><label>portability evidence <select id=\"portCase\"><option value=\"files\">1 · prove the files can be read</option><option value=\"rest\">2 · prove REST discovery and conflict handling</option><option value=\"access\">3 · prove scoped storage access</option><option value=\"policy\">4 · prove policy parity</option></select></label><div id=\"portWorld\" class=\"world\"></div></div>",
+    "js": "const portCases={files:{passed:['files'],layer:'format',decision:'DATA PORTABLE; PLATFORM BLOCKED',detail:'1/5 capabilities proven. Reading one snapshot says nothing about catalog writes, access, or policy.'},rest:{passed:['files','discover','conflict'],layer:'catalog',decision:'REST CORE PASSES; PLATFORM BLOCKED',detail:'3/5 proven. Discovery and stale-commit rejection work, but the job still lacks its storage and policy contract.'},access:{passed:['files','discover','conflict','access'],layer:'access',decision:'ENGINE CAN READ AND WRITE; POLICY BLOCKED',detail:'4/5 proven. Operational access works; equivalent authorization behavior is still untested.'},policy:{passed:['files','discover','conflict','access','policy'],layer:'governance',decision:'SCOPED MIGRATION READY',detail:'5/5 required capabilities proven for this toy workload—not universal catalog parity.'}};const gateData=[['files','read files'],['discover','discover table'],['conflict','reject stale commit'],['access','obtain S3 access'],['policy','preserve policy']];function paintPort(){const c=portCases[portCase.value];const gates=gateData.map(g=>'<div class=\"gate '+(c.passed.includes(g[0])?'on':'off')+'\"><strong>'+g[1]+'</strong><small>'+(c.passed.includes(g[0])?'observed PASS':'evidence missing')+'</small></div>').join('');const layers=['format','catalog','access','governance'].map(x=>'<div class=\"layer '+(x===c.layer?'active':'')+'\"><strong>'+x+'</strong><br>'+(x===c.layer?'current evidence frontier':'layer')+'</div>').join('');portWorld.innerHTML='<div class=port-score><div class=port-metric>required<strong>5 capabilities</strong></div><div class=port-metric>observed<strong>'+c.passed.length+' / 5</strong></div><div class=port-metric>missing<strong>'+(5-c.passed.length)+'</strong></div></div><div class=gate-row>'+gates+'</div><div class=layer-flow>'+layers+'</div><p class=port-risk>Prediction check: what exact portability claim has the evidence earned?</p><p class=port-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}portCase.onchange=paintPort;paintPort();",
+    "questions": [
+      [
+        "Atlas-B reads the Iceberg files and current snapshot, but no catalog commit or access test has run. What has the evidence proved?",
+        [
+          "Data-format read portability only",
+          "Full read/write platform portability",
+          "Equivalent governance and audit behavior"
+        ],
+        0,
+        "The file and metadata layer is readable. Catalog mutation, storage access, and policy behavior remain untested."
+      ],
+      [
+        "Why force a stale concurrent commit during the catalog migration test?",
+        [
+          "To prove the target rejects a write based on an obsolete table state instead of losing a concurrent update",
+          "To make the S3 files smaller",
+          "To copy authorization roles automatically"
+        ],
+        0,
+        "Iceberg relies on atomic metadata replacement and conflict detection. A happy-path write does not prove the failure behavior."
+      ],
+      [
+        "Where does REST protocol conformance stop short of the platform portability claim?",
+        [
+          "It does not by itself prove organization-specific policy parity, performance, optional-feature support, or every engine's operational behavior",
+          "It cannot define any table or namespace endpoints",
+          "It guarantees that all catalogs use identical internal databases"
+        ],
+        0,
+        "Protocol conformance has a defined scope. Governance semantics and workload-specific operational qualities need separate evidence."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "required=['files','discover','conflict','access','policy']; evidence=['files']; format_only=f\"BLOCKED {len(evidence)}/{len(required)}\"",
+          "note": "Reading Iceberg files proves one layer. Four required capabilities still lack evidence."
+        },
+        {
+          "code": "evidence.extend(['discover','conflict']); rest_core=f\"BLOCKED {len(evidence)}/{len(required)}\"",
+          "note": "REST discovery and stale-commit rejection raise coverage to three of five."
+        },
+        {
+          "code": "evidence.append('access'); access_ready=f\"BLOCKED {len(evidence)}/{len(required)}\"",
+          "note": "Scoped storage access lets the engine reach data and metadata, but policy parity remains untested."
+        },
+        {
+          "code": "evidence.append('policy'); full_contract=f\"READY {len(evidence)}/{len(required)}\"; decision={'format_only':format_only,'rest_core':rest_core,'access_ready':access_ready,'full_contract':full_contract,'evidence':evidence.copy()}",
+          "note": "Representative allow/deny tests complete this workload's five-capability contract."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "format_only": "BLOCKED 1/5",
+          "rest_core": "BLOCKED 3/5",
+          "access_ready": "BLOCKED 4/5",
+          "full_contract": "READY 5/5",
+          "evidence": [
+            "files",
+            "discover",
+            "conflict",
+            "access",
+            "policy"
+          ]
+        }
+      },
+      "limit": "This executed Python trace counts five authored evidence flags. It does not call an Iceberg engine, REST endpoint, compatibility kit, object store, identity provider, or policy system.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "required": [
+              "files",
+              "discover",
+              "conflict",
+              "access",
+              "policy"
+            ],
+            "evidence": [
+              "files"
+            ],
+            "format_only": "BLOCKED 1/5"
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "required": [
+              "files",
+              "discover",
+              "conflict",
+              "access",
+              "policy"
+            ],
+            "evidence": [
+              "files",
+              "discover",
+              "conflict"
+            ],
+            "format_only": "BLOCKED 1/5",
+            "rest_core": "BLOCKED 3/5"
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "required": [
+              "files",
+              "discover",
+              "conflict",
+              "access",
+              "policy"
+            ],
+            "evidence": [
+              "files",
+              "discover",
+              "conflict",
+              "access"
+            ],
+            "format_only": "BLOCKED 1/5",
+            "rest_core": "BLOCKED 3/5",
+            "access_ready": "BLOCKED 4/5"
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "required": [
+              "files",
+              "discover",
+              "conflict",
+              "access",
+              "policy"
+            ],
+            "evidence": [
+              "files",
+              "discover",
+              "conflict",
+              "access",
+              "policy"
+            ],
+            "format_only": "BLOCKED 1/5",
+            "rest_core": "BLOCKED 3/5",
+            "access_ready": "BLOCKED 4/5",
+            "full_contract": "READY 5/5",
+            "decision": {
+              "format_only": "BLOCKED 1/5",
+              "rest_core": "BLOCKED 3/5",
+              "access_ready": "BLOCKED 4/5",
+              "full_contract": "READY 5/5",
+              "evidence": [
+                "files",
+                "discover",
+                "conflict",
+                "access",
+                "policy"
+              ]
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Apache Iceberg Table Specification",
+        "https://iceberg.apache.org/spec/",
+        "Current Apache Iceberg primary specification checked December 13, 2026. Defines JSON table metadata and atomic metadata commits, while noting that the atomic operation depends on how tables are tracked."
+      ],
+      [
+        "Apache Iceberg documentation: REST Catalog Protocol",
+        "https://iceberg.apache.org/docs/latest/rest-protocol/",
+        "Current official project documentation checked December 13, 2026. Describes endpoint discovery, server-validated commit requirements, optional multi-table commits, credential vending, remote signing, idempotency support, and other protocol capabilities."
+      ],
+      [
+        "Apache Iceberg REST Catalog OpenAPI specification",
+        "https://github.com/apache/iceberg/blob/main/open-api/rest-catalog-open-api.yaml",
+        "Current primary specification on the Apache Iceberg repository checked December 13, 2026. Defines the REST Catalog API and advertised endpoint configuration."
+      ],
+      [
+        "Apache Iceberg OpenAPI README: REST Compatibility Kit",
+        "https://github.com/apache/iceberg/blob/main/open-api/README.md",
+        "Current primary project documentation checked December 13, 2026. Documents the REST Compatibility Kit as tests that can run against a server implementing the REST specification."
+      ]
+    ],
+    "visual_explanation": "The visual answers how much of the portability claim has actually been earned. Five fixed gates represent the toy workload's required behaviors. Evidence grows from one green gate for file reads, to three for REST discovery and conflict rejection, to four with storage access, and finally five with policy parity. The layer frontier moves separately, showing why a portable data plane can coexist with a blocked platform migration.",
+    "written_questions": [
+      "For one table-platform migration, list the capabilities needed by a read-only job and by a production writer. Mark which are format, catalog, access, or governance concerns and name the evidence for each.",
+      "Write the narrowest portability claim your current evidence supports: file readable, read portable, write portable, or operationally portable. State the next falsifiable test that could expand—or disprove—that claim."
+    ],
+    "source_checked_on": "2026-12-13"
+  }
+]
