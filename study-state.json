@@ -21,7 +21,7 @@
     30
   ],
   "automation_id": "6ab1c43862cc8191b0de8c1b7155a753",
-  "last_generated_day": 80,
+  "last_generated_day": 81,
   "days": [
     {
       "number": 1,
@@ -1669,6 +1669,22 @@
         "distinguished-engineer"
       ],
       "validation": "Passed semantic interaction, scoring, save/export, relative-link, recorded-walkthrough (420 lessons), and 15 bundle-policy checks. Native Playwright layout/download verification unavailable because Chromium is not installed; mastery not assessed."
+    },
+    {
+      "number": 81,
+      "folder": "Day81",
+      "date": "2026-12-14",
+      "generation_key": "2026-12-14",
+      "status": "generated",
+      "completion": "not_assessed",
+      "review_keys": [
+        "Day35/distinguished-engineer+14",
+        "Day42/distinguished-engineer+7"
+      ],
+      "lesson_slugs": [
+        "distinguished-engineer"
+      ],
+      "validation": "Passed semantic interaction, scoring, save/export, relative-link, recorded-walkthrough (421 lessons), and 15 bundle-policy checks. Native Playwright layout/download verification unavailable because Chromium is not installed; mastery not assessed."
     }
   ],
   "submitted_assessments": [],
