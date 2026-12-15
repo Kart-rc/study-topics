@@ -1,0 +1,226 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A platform is a capability graph—not an all-or-nothing destination",
+    "goal": "Let teams adopt useful platform capabilities without forcing one runtime, while preserving shared identity, metadata, audit, and support contracts across the resulting journeys.",
+    "tag": "Distinguished Engineer · platform strategy · progressive adoption",
+    "concept": "<p>A city transit card works on buses, trains, and ferries. It gives each route a shared payment and identity contract; it does not force every passenger onto the same vehicle. An internal platform should work the same way.</p><p>Suppose a platform's first golden path creates an EKS service with CI, identity, and observability. That is valuable for a Kafka API team. It is not automatically the right destination for an EMR batch pipeline or a Lambda ingestion job. If adoption means “move the whole workload to EKS,” useful shared capabilities become trapped behind an unrelated runtime decision.</p><p>Model the platform as a <strong>capability graph</strong>. Teams can consume identity, CI, policy checks, artifact management, or observability through stable contracts, then choose a supported runtime journey. The graph still needs cohesion: common resource identity, ownership metadata, audit fields, lifecycle rules, and support boundaries. Otherwise “composable” becomes a pile of tools that every team must integrate itself.</p><p><strong>Current guidance.</strong> AWS's 2026 internal developer platform guidance explicitly recommends making use optional while the platform matures and allowing teams to adopt specific capabilities. DORA's platform-engineering guidance warns against big-bang and one-size-fits-all platforms. CNCF treats a platform as a product whose capabilities should be chosen with users and tied to their value streams. <strong>Architecture claim.</strong> The Distinguished Engineer's job is to define the capability seams and shared contracts so progressive adoption reduces friction without creating permanent fragmentation.</p>",
+    "example": "<p>Three synthetic teams need eleven capability instances in total. <strong>EMR batch</strong> needs identity, CI, and observability. <strong>Kafka on EKS</strong> needs identity, CI, container deployment, and observability. <strong>Lambda ingestion</strong> needs identity, CI, serverless deployment, and observability.</p><p>A new portal with no completed journeys serves zero of eleven needs. Requiring the EKS path serves the Kafka team: four of eleven needs and one of three teams. Exposing all five capabilities independently serves eleven of eleven, but without shared contracts each team writes a bespoke bridge for identity, ownership, and audit metadata.</p><p>The capability graph keeps the independent runtime paths and adds one shared contract: resource ID, owner, environment, change ID, policy result, and support tier use the same meanings everywhere. All three teams can adopt useful pieces, and platform operators can trace and support the journeys consistently. This is not permission for unlimited variants; a capability must earn support with repeated demand, a named owner, and an operational contract.</p>",
+    "use_case": {
+      "when": "Use a capability graph when platform customers span materially different runtimes or migration stages—EKS services, Lambda functions, EMR/Spark jobs, managed SaaS, and legacy workloads—but still need common delivery, security, and observability controls.",
+      "example": "Let a Spark team adopt workload identity, GitHub Actions policy gates, and OpenTelemetry conventions without first moving its compute to EKS. Let the Kafka service use those same contracts plus the container-deployment journey, and let Lambda use a serverless journey.",
+      "decision": "List repeated user jobs, separate shared capabilities from runtime-specific journeys, and define the metadata and lifecycle contract that joins them. Start with one proven journey, expose independently useful seams, and expand from measured pull. Keep a full golden path for the common case; do not turn every tool choice into a supported platform capability."
+    },
+    "practice": "Move from an empty portal to a forced EKS bundle, then to loose components and finally a contracted capability graph. Predict how many team needs are served and where integration work moves.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same three teams and eleven fixed capability needs as the executed Python replay. It does not run Backstage, EKS, EMR, Lambda, CI, IAM, or an observability system. A binary 'served' flag ignores feature depth, migration effort, security review, reliability, cost, versioning, regional support, and user skill. The claim that a shared contract removes bespoke bridges assumes each capability actually implements that contract. Composability can increase cognitive load if the platform exposes too many choices or fails to maintain end-to-end golden paths.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.cap-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.cap-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.cap-metric strong{display:block;color:#d6f4b5;font-size:1.2rem}.team-lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.team-lane{border:2px solid #557f7b;border-radius:11px;padding:10px;background:#24484c;min-height:150px}.team-lane.on{border-color:#79d18d}.team-lane.partial{border-color:#ffd084}.cap-chip{display:inline-block;margin:5px 3px 0 0;padding:3px 7px;border-radius:999px;border:1px solid #ff9e8f}.cap-chip.on{border-color:#79d18d;background:#315d50}.contract-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.contract{border:2px solid #557f7b;border-radius:10px;padding:9px;background:#24484c}.contract.on{border-color:#79d18d}.cap-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.cap-risk{color:#ffd2aa}@media(max-width:760px){.team-lanes{grid-template-columns:1fr}.cap-metrics,.contract-row{grid-template-columns:1fr}}</style><div id=\"world\"><label>platform shape <select id=\"capCase\"><option value=\"portal\">1 · portal before journeys</option><option value=\"bundle\">2 · force the EKS bundle</option><option value=\"loose\">3 · expose loose capabilities</option><option value=\"graph\">4 · join them with shared contracts</option></select></label><div id=\"capWorld\" class=\"world\"></div></div>",
+    "js": "const capTeams=[{name:'EMR batch',needs:['identity','CI','observability']},{name:'Kafka EKS',needs:['identity','CI','container','observability']},{name:'Lambda ingest',needs:['identity','CI','serverless','observability']}];const capCases={portal:{served:[],teams:0,needs:0,bridges:0,contracts:[],decision:'A PORTAL IS NOT YET A PLATFORM',detail:'The interface exists, but no team can complete a supported journey.'},bundle:{served:['identity','CI','container','observability'],teams:1,needs:4,bridges:0,contracts:['resource ID'],decision:'ONE JOURNEY WORKS; TWO TEAMS WAIT',detail:'The EKS team fits. EMR and Lambda cannot adopt useful pieces without accepting the runtime bundle.'},loose:{served:['identity','CI','container','serverless','observability'],teams:3,needs:11,bridges:3,contracts:[],decision:'CAPABILITIES FIT; INTEGRATION MOVES TO TEAMS',detail:'Every need is available, but each team invents its own identity, ownership, and audit bridge.'},graph:{served:['identity','CI','container','serverless','observability'],teams:3,needs:11,bridges:0,contracts:['resource ID','owner + lifecycle','change + audit'],decision:'PROGRESSIVE ADOPTION WITH COHESION',detail:'Teams choose a runtime journey while shared contracts preserve traceability and support.'}};function paintCap(){const c=capCases[capCase.value];const lanes=capTeams.map((t,i)=>{const active=capCase.value==='bundle'?i===1:c.teams===3;return '<div class=\"team-lane '+(active?'on':c.needs?'partial':'')+'\"><strong>'+t.name+'</strong><br>'+t.needs.map(n=>'<span class=\"cap-chip '+(active&&c.served.includes(n)?'on':'')+'\">'+n+'</span>').join('')+'<p>'+(active?'supported journey':'not end-to-end')+'</p></div>'}).join('');const contracts=['resource ID','owner + lifecycle','change + audit'].map(k=>'<div class=\"contract '+(c.contracts.includes(k)?'on':'')+'\"><strong>'+k+'</strong><br>'+(c.contracts.includes(k)?'shared':'not shared')+'</div>').join('');capWorld.innerHTML='<div class=cap-metrics><div class=cap-metric>teams served<strong>'+c.teams+' / 3</strong></div><div class=cap-metric>needs served<strong>'+c.needs+' / 11</strong></div><div class=cap-metric>bespoke bridges<strong>'+c.bridges+'</strong></div></div><div class=team-lanes>'+lanes+'</div><div class=contract-row>'+contracts+'</div><p class=cap-risk>Prediction check: did flexibility remove work, or merely move integration to each team?</p><p class=cap-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}capCase.onchange=paintCap;paintCap();",
+    "questions": [
+      [
+        "The EKS golden path works well, but the EMR team only wants CI and observability. What is the strongest next move?",
+        [
+          "Expose those capabilities through supported contracts without requiring an EKS migration",
+          "Declare the EMR team noncompliant until it moves runtimes",
+          "Clone the entire platform for EMR"
+        ],
+        0,
+        "Progressive capability adoption delivers shared value without coupling it to an unrelated compute migration."
+      ],
+      [
+        "Why is a collection of independent tools not yet a capability graph?",
+        [
+          "Teams still need shared identity, ownership, audit, lifecycle, and support contracts across the tools",
+          "Every capability must use the same programming language",
+          "A graph requires all workloads to run on Kubernetes"
+        ],
+        0,
+        "The graph's value comes from both useful seams and the common contracts that make end-to-end journeys operable."
+      ],
+      [
+        "Where can progressive capability adoption become harmful?",
+        [
+          "When too many supported variants erase the golden path, increase cognitive load, or lack owners and lifecycle guarantees",
+          "Whenever more than one runtime exists",
+          "When a team adopts observability before deployment automation"
+        ],
+        0,
+        "Composability is bounded by support capacity and coherent user journeys; unlimited choice recreates platform friction."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "teams={'emr':{'identity','ci','observability'},'eks':{'identity','ci','container','observability'},'lambda':{'identity','ci','serverless','observability'}}; total_needs=sum(map(len,teams.values())); portal={'teams':0,'needs':0}",
+          "note": "The three teams have eleven capability needs. A portal alone completes no journey."
+        },
+        {
+          "code": "eks_bundle={'identity','ci','container','observability'}; bundle_adopters=['eks']; forced={'teams':len(bundle_adopters),'needs':len(teams['eks'])}",
+          "note": "The forced bundle serves the EKS team and four of eleven needs. The runtime choice blocks partial adoption for the other teams."
+        },
+        {
+          "code": "available=set().union(*teams.values()); loose={'teams':sum(needs<=available for needs in teams.values()),'needs':sum(len(needs & available) for needs in teams.values()),'bespoke_bridges':len(teams)}",
+          "note": "Loose components cover every need, but integration responsibility has moved to three teams."
+        },
+        {
+          "code": "shared_contract={'resource_id','owner_lifecycle','change_audit'}; graph={'teams':loose['teams'],'needs':loose['needs'],'bespoke_bridges':0,'shared_contracts':len(shared_contract)}; decision={'portal':portal,'forced':forced,'loose':loose,'graph':graph}",
+          "note": "A common contract preserves the independent runtime paths while removing the toy model's bespoke bridges."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "portal": {
+            "teams": 0,
+            "needs": 0
+          },
+          "forced": {
+            "teams": 1,
+            "needs": 4
+          },
+          "loose": {
+            "teams": 3,
+            "needs": 11,
+            "bespoke_bridges": 3
+          },
+          "graph": {
+            "teams": 3,
+            "needs": 11,
+            "bespoke_bridges": 0,
+            "shared_contracts": 3
+          }
+        }
+      },
+      "limit": "This executed Python trace performs set arithmetic over three authored team profiles. It does not deploy or evaluate an internal developer platform, its security, reliability, cost, or developer experience.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "total_needs": 11,
+            "portal": {
+              "teams": 0,
+              "needs": 0
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "total_needs": 11,
+            "portal": {
+              "teams": 0,
+              "needs": 0
+            },
+            "bundle_adopters": [
+              "eks"
+            ],
+            "forced": {
+              "teams": 1,
+              "needs": 4
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "total_needs": 11,
+            "portal": {
+              "teams": 0,
+              "needs": 0
+            },
+            "bundle_adopters": [
+              "eks"
+            ],
+            "forced": {
+              "teams": 1,
+              "needs": 4
+            },
+            "loose": {
+              "teams": 3,
+              "needs": 11,
+              "bespoke_bridges": 3
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "total_needs": 11,
+            "portal": {
+              "teams": 0,
+              "needs": 0
+            },
+            "bundle_adopters": [
+              "eks"
+            ],
+            "forced": {
+              "teams": 1,
+              "needs": 4
+            },
+            "loose": {
+              "teams": 3,
+              "needs": 11,
+              "bespoke_bridges": 3
+            },
+            "graph": {
+              "teams": 3,
+              "needs": 11,
+              "bespoke_bridges": 0,
+              "shared_contracts": 3
+            },
+            "decision": {
+              "portal": {
+                "teams": 0,
+                "needs": 0
+              },
+              "forced": {
+                "teams": 1,
+                "needs": 4
+              },
+              "loose": {
+                "teams": 3,
+                "needs": 11,
+                "bespoke_bridges": 3
+              },
+              "graph": {
+                "teams": 3,
+                "needs": 11,
+                "bespoke_bridges": 0,
+                "shared_contracts": 3
+              }
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "AWS Prescriptive Guidance: Building an internal developer platform on AWS",
+        "https://docs.aws.amazon.com/pdfs/prescriptive-guidance/latest/internal-developer-platform/internal-developer-platform.pdf",
+        "AWS primary guidance, copyright 2026 and checked December 15, 2026. Recommends starting with one journey, making use optional while patterns mature, and allowing teams to adopt specific platform capabilities."
+      ],
+      [
+        "DORA capability guide: Platform engineering",
+        "https://dora.dev/capabilities/platform-engineering/",
+        "DORA primary research guidance last updated January 12, 2026 and checked December 15, 2026. Treats platforms as internal products and warns against big-bang, one-size-fits-all, and assumption-led platform development."
+      ],
+      [
+        "CNCF TAG App Delivery: Platforms White Paper",
+        "https://tag-app-delivery.cncf.io/whitepapers/platforms/",
+        "Current CNCF primary community guidance checked December 15, 2026. Recommends choosing early capabilities with partner teams, treating the platform as a product, and demonstrating impact on product value streams."
+      ],
+      [
+        "CNCF TAG App Delivery: Platform Engineering Maturity Model",
+        "https://tag-app-delivery.cncf.io/whitepapers/platform-eng-maturity-model/",
+        "Current CNCF primary community guidance checked December 15, 2026. Frames platform maturity across adoption, interfaces, operations, investment, and measurement, and explicitly says the model is contextual rather than a rigid formula."
+      ]
+    ],
+    "visual_explanation": "The visual answers whether platform flexibility actually removes integration work. The empty portal serves 0/11 needs. The forced EKS bundle serves one team and 4/11. Loose capabilities serve all three teams and 11/11, but three bespoke bridges appear. The contracted graph keeps 11/11 coverage while shared resource, ownership, lifecycle, change, and audit meanings reduce the toy bridge count to zero.",
+    "written_questions": [
+      "Map one platform journey your teams use. Separate the shared capabilities from the runtime-specific step, then identify the capability that could be adopted independently next week.",
+      "Define the minimum shared contract across two runtime journeys: resource identity, owner, lifecycle, change evidence, policy result, and support tier. Name one variant you would deliberately refuse to support."
+    ],
+    "source_checked_on": "2026-12-15"
+  }
+]
