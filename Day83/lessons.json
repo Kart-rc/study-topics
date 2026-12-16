@@ -1,0 +1,286 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Deletion is a graph traversal—not a DELETE statement",
+    "goal": "Turn a deletion request into an accountable disposition for every reachable copy, without confusing a 404, a tombstone, or scheduled maintenance with proven physical erasure.",
+    "tag": "Distinguished Engineer · data lifecycle · deletion evidence",
+    "concept": "<p>Shredding the invoice in the front-desk drawer does not remove its scan from email, the archive box, or last night's backup. A data-platform deletion has the same shape. The serving table is only one place where a customer record may live.</p><p>Start with a <strong>deletion graph</strong>: the requested identity is the root, and each retained representation is a node. For <code>acct-42</code>, the graph includes a serving row, the current S3 key, an older S3 version, an Iceberg snapshot that still references a data file, a Kafka compacted record, and a backup copy. The graph is complete only when discovery covers the systems that can reproduce or reveal the data.</p><p>Give every node a disposition: <strong>removed</strong>, <strong>hidden now</strong>, <strong>scheduled for cleanup</strong>, <strong>retained by an explicit policy</strong>, or <strong>blocked</strong>. “Accounted for” is not the same as “physically purged.” In a versioned S3 bucket, a normal delete can add a delete marker while prior versions remain. Iceberg data files remain while a snapshot still references them. A Kafka tombstone participates in asynchronous log compaction. A locked backup may have to remain until its retention boundary.</p><p><strong>Foundation.</strong> These are established lifecycle mechanics, not a claim of a new deletion primitive. <strong>Current guidance.</strong> NIST SP 800-88 Rev. 2, published in 2025 and updated in 2026, frames sanitization as a program with evidence appropriate to the medium and required effort. <strong>Architecture claim.</strong> A Distinguished Engineer should make the cross-system completion contract explicit: what became inaccessible, what is queued, what must legally remain, what evidence exists, and who owns every unresolved edge.</p>",
+    "example": "<p>A synthetic request asks the platform to delete <code>acct-42</code>. A SQL <code>DELETE</code> removes the serving row. An S3 delete without a version ID makes the current key return as deleted, but the older version is still a separate node. The Iceberg row-level change creates table state in which current reads omit the record, while old snapshots can still reference old files. A Kafka tombstone says the latest value for the key is null, but the cleaner removes old values asynchronously. The backup remains under a 30-day retention rule.</p><p>The first response—“the DELETE succeeded”—accounts for one of six nodes. Adding the S3 delete marker accounts for two, but a 404 is not evidence that the prior version is gone. Lifecycle expiration, snapshot expiration, and compaction give three more nodes explicit scheduled dispositions. The final backup node is not silently called deleted: it is recorded as <code>retained_until_2027-01-15</code> with an owner and follow-up.</p><p>The completion result is therefore <strong>6/6 nodes accounted for, 0 unresolved, not yet physically purged</strong>. That statement is narrower and more useful than “done.” It supports an audit trail without promising synchronous erasure that the underlying systems do not provide.</p>",
+    "use_case": {
+      "when": "Use a deletion graph when one identity can survive in versioned objects, table snapshots, compacted logs, caches, replicas, exports, or backups after the serving record disappears.",
+      "example": "For an AWS data platform, resolve an account ID through the operational database, S3 version inventory, Iceberg snapshot/file references, Kafka keys, downstream extracts, and backup catalog. Attach the platform-specific evidence and deadline to each edge.",
+      "decision": "Use a simple direct delete only when the data really has one authoritative copy and no recovery path. Otherwise define discovery scope, node dispositions, deadlines, evidence, and escalation owners. Report logical inaccessibility, cleanup scheduling, retention, and verified sanitization as different states; never collapse them into one green check."
+    },
+    "practice": "Move acct-42 from one SQL delete through the S3 marker and asynchronous maintenance steps to a six-node disposition contract. Predict which copies are merely hidden, still unresolved, or explicitly retained.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same six authored nodes as the executed Python replay. It does not call a database, S3, Iceberg, Kafka, a backup vault, or a legal-hold service. An accounted node may still contain recoverable bytes. The model omits replicas, caches, search indexes, logs, derived aggregates, external shares, encryption-key destruction, multi-region lag, failed maintenance jobs, discovery false negatives, and proof collection. Real deletion scope depends on data classification, contracts, applicable law, storage media, retention rules, and approved sanitization procedures.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.del-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.del-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.del-metric strong{display:block;color:#d6f4b5;font-size:1.2rem}.del-graph{background:#edf4ee;border-radius:12px;padding:8px;margin:14px 0}.del-graph svg{display:block;width:100%;height:auto;min-height:260px}.del-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.del-note{color:#ffd2aa}.del-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:.9rem}.del-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px}.unresolved{background:#ff9e8f}.removed{background:#79d18d}.hidden{background:#ffd084}.scheduled{background:#89c8f7}.retained{background:#c8a8ef}@media(max-width:760px){.del-metrics{grid-template-columns:1fr}.del-graph svg{min-height:220px}}</style><div id=\"world\"><label>deletion step <select id=\"delCase\"><option value=\"statement\">1 · SQL statement only</option><option value=\"marker\">2 · add S3 delete marker</option><option value=\"maintenance\">3 · schedule platform maintenance</option><option value=\"contract\">4 · disposition every copy</option></select></label><div id=\"delWorld\" class=\"world\"></div></div>",
+    "js": "const delNodes=[{key:'row',label:'serving row',x:20,y:20},{key:'s3current',label:'S3 current key',x:250,y:20},{key:'s3prior',label:'S3 prior version',x:480,y:20},{key:'iceberg',label:'Iceberg snapshot',x:20,y:250},{key:'kafka',label:'Kafka compacted key',x:250,y:250},{key:'backup',label:'backup copy',x:480,y:250}];const delCases={statement:{map:{row:'removed'},accounted:1,unresolved:5,pending:0,decision:'DELETE STATEMENT COMPLETE; REQUEST INCOMPLETE',detail:'The serving row is removed. Five reachable representations still have no disposition.'},marker:{map:{row:'removed',s3current:'hidden now'},accounted:2,unresolved:4,pending:0,decision:'404 IS NOT ERASURE',detail:'The current S3 key is hidden by a marker; the prior version is still unresolved.'},maintenance:{map:{row:'removed',s3current:'hidden now',s3prior:'cleanup scheduled',iceberg:'cleanup scheduled',kafka:'cleanup scheduled'},accounted:5,unresolved:1,pending:3,decision:'CLEANUP SCHEDULED; BACKUP UNACCOUNTED',detail:'Lifecycle, snapshot expiration, and compaction have owners, but none is modeled as immediate purge.'},contract:{map:{row:'removed',s3current:'hidden now',s3prior:'cleanup scheduled',iceberg:'cleanup scheduled',kafka:'cleanup scheduled',backup:'retained to Jan 15'},accounted:6,unresolved:0,pending:4,decision:'EVERY COPY HAS A DISPOSITION',detail:'The backup is explicitly retained. The request is accountable, not yet physically purged.'}};const delColor={'unresolved':'#ff9e8f','removed':'#79d18d','hidden now':'#ffd084','cleanup scheduled':'#89c8f7','retained to Jan 15':'#c8a8ef'};function paintDel(){const c=delCases[delCase.value];const lines=delNodes.map(n=>'<line x1=\"350\" y1=\"180\" x2=\"'+(n.x+100)+'\" y2=\"'+(n.y+45)+'\" stroke=\"#557f7b\" stroke-width=\"4\"/>').join('');const boxes=delNodes.map(n=>{const s=c.map[n.key]||'unresolved';return '<g><rect x=\"'+n.x+'\" y=\"'+n.y+'\" width=\"200\" height=\"90\" rx=\"12\" fill=\"'+delColor[s]+'\" stroke=\"#183a35\" stroke-width=\"3\"/><text x=\"'+(n.x+100)+'\" y=\"'+(n.y+35)+'\" text-anchor=\"middle\" font-size=\"17\" font-weight=\"700\" fill=\"#183a35\">'+n.label+'</text><text x=\"'+(n.x+100)+'\" y=\"'+(n.y+64)+'\" text-anchor=\"middle\" font-size=\"15\" fill=\"#183a35\">'+s+'</text></g>'}).join('');const svg='<svg viewBox=\"0 0 700 360\" role=\"img\" aria-label=\"Deletion request connected to six retained representations\">'+lines+'<rect x=\"285\" y=\"140\" width=\"130\" height=\"80\" rx=\"40\" fill=\"#102d31\" stroke=\"#d6f4b5\" stroke-width=\"4\"/><text x=\"350\" y=\"174\" text-anchor=\"middle\" fill=\"#fff\" font-size=\"17\" font-weight=\"700\">delete acct-42</text><text x=\"350\" y=\"199\" text-anchor=\"middle\" fill=\"#d6f4b5\" font-size=\"14\">traverse copies</text>'+boxes+'</svg>';delWorld.innerHTML='<div class=del-metrics><div class=del-metric>accounted nodes<strong>'+c.accounted+' / 6</strong></div><div class=del-metric>unresolved nodes<strong>'+c.unresolved+'</strong></div><div class=del-metric>scheduled / retained<strong>'+c.pending+'</strong></div></div><div class=del-graph>'+svg+'</div><div class=del-legend><span><i class=\"del-dot unresolved\"></i>unresolved</span><span><i class=\"del-dot removed\"></i>removed</span><span><i class=\"del-dot hidden\"></i>hidden</span><span><i class=\"del-dot scheduled\"></i>scheduled</span><span><i class=\"del-dot retained\"></i>retained</span></div><p class=del-note>Prediction check: which green or yellow state proves physical sanitization? None in this model.</p><p class=del-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}delCase.onchange=paintDel;paintDel();",
+    "questions": [
+      [
+        "The current S3 key for acct-42 returns as deleted after a normal delete in a versioned bucket. What has that proven?",
+        [
+          "The current key is hidden by a delete marker; a noncurrent version may still remain",
+          "Every version and backup is physically erased",
+          "Kafka compaction has completed"
+        ],
+        0,
+        "A delete marker changes the current view. Permanent deletion of an older version is a separate action or lifecycle outcome."
+      ],
+      [
+        "Why can an Iceberg row delete leave old bytes reachable?",
+        [
+          "An older snapshot can still reference the data file until snapshot expiration makes the file unreferenced",
+          "Iceberg never supports deletes",
+          "The Kafka tombstone restores the file"
+        ],
+        0,
+        "Iceberg preserves snapshots for isolation, time travel, and rollback. Files are eligible for deletion only when retained snapshots no longer reference them."
+      ],
+      [
+        "A backup copy is under an approved retention lock. What is the defensible disposition?",
+        [
+          "Record it as retained until the boundary with an owner and follow-up; do not call it purged",
+          "Omit it from the deletion graph",
+          "Report physical erasure because serving reads fail"
+        ],
+        0,
+        "An explicit retained state keeps the request accountable without making a false erasure claim."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "nodes=['serving_row','s3_current','s3_prior','iceberg_snapshot','kafka_key','backup']; dispositions={}; statement={'accounted':0,'unresolved':len(nodes)}",
+          "note": "The request starts with six known representations and no dispositions."
+        },
+        {
+          "code": "dispositions.update(serving_row='removed',s3_current='delete_marker'); front_door={'accounted':len(dispositions),'unresolved':len(nodes)-len(dispositions)}",
+          "note": "The row is removed and the current S3 view is hidden. Four nodes remain unresolved."
+        },
+        {
+          "code": "dispositions.update(s3_prior='lifecycle_scheduled',iceberg_snapshot='expiration_scheduled',kafka_key='tombstone_compaction_scheduled'); maintenance={'accounted':len(dispositions),'unresolved':len(nodes)-len(dispositions),'scheduled':3}",
+          "note": "Three asynchronous cleanup mechanisms now have explicit dispositions; the backup is still missing."
+        },
+        {
+          "code": "dispositions['backup']='retained_until_2027-01-15'; contract={'accounted':len(dispositions),'unresolved':len(nodes)-len(dispositions),'scheduled_or_retained':4,'claim':'accountable_not_physically_purged'}; decision={'statement':statement,'front_door':front_door,'maintenance':maintenance,'contract':contract,'dispositions':dispositions}",
+          "note": "All six nodes are accounted for. The backup is retained explicitly, so the result does not claim physical purge."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "statement": {
+            "accounted": 0,
+            "unresolved": 6
+          },
+          "front_door": {
+            "accounted": 2,
+            "unresolved": 4
+          },
+          "maintenance": {
+            "accounted": 5,
+            "unresolved": 1,
+            "scheduled": 3
+          },
+          "contract": {
+            "accounted": 6,
+            "unresolved": 0,
+            "scheduled_or_retained": 4,
+            "claim": "accountable_not_physically_purged"
+          },
+          "dispositions": {
+            "serving_row": "removed",
+            "s3_current": "delete_marker",
+            "s3_prior": "lifecycle_scheduled",
+            "iceberg_snapshot": "expiration_scheduled",
+            "kafka_key": "tombstone_compaction_scheduled",
+            "backup": "retained_until_2027-01-15"
+          }
+        }
+      },
+      "limit": "This executed Python trace updates a dictionary over six authored nodes. It does not discover copies, invoke platform deletion APIs, wait for maintenance, inspect media, or prove sanitization.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "nodes": [
+              "serving_row",
+              "s3_current",
+              "s3_prior",
+              "iceberg_snapshot",
+              "kafka_key",
+              "backup"
+            ],
+            "dispositions": {},
+            "statement": {
+              "accounted": 0,
+              "unresolved": 6
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "nodes": [
+              "serving_row",
+              "s3_current",
+              "s3_prior",
+              "iceberg_snapshot",
+              "kafka_key",
+              "backup"
+            ],
+            "dispositions": {
+              "serving_row": "removed",
+              "s3_current": "delete_marker"
+            },
+            "statement": {
+              "accounted": 0,
+              "unresolved": 6
+            },
+            "front_door": {
+              "accounted": 2,
+              "unresolved": 4
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "nodes": [
+              "serving_row",
+              "s3_current",
+              "s3_prior",
+              "iceberg_snapshot",
+              "kafka_key",
+              "backup"
+            ],
+            "dispositions": {
+              "serving_row": "removed",
+              "s3_current": "delete_marker",
+              "s3_prior": "lifecycle_scheduled",
+              "iceberg_snapshot": "expiration_scheduled",
+              "kafka_key": "tombstone_compaction_scheduled"
+            },
+            "statement": {
+              "accounted": 0,
+              "unresolved": 6
+            },
+            "front_door": {
+              "accounted": 2,
+              "unresolved": 4
+            },
+            "maintenance": {
+              "accounted": 5,
+              "unresolved": 1,
+              "scheduled": 3
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "nodes": [
+              "serving_row",
+              "s3_current",
+              "s3_prior",
+              "iceberg_snapshot",
+              "kafka_key",
+              "backup"
+            ],
+            "dispositions": {
+              "serving_row": "removed",
+              "s3_current": "delete_marker",
+              "s3_prior": "lifecycle_scheduled",
+              "iceberg_snapshot": "expiration_scheduled",
+              "kafka_key": "tombstone_compaction_scheduled",
+              "backup": "retained_until_2027-01-15"
+            },
+            "statement": {
+              "accounted": 0,
+              "unresolved": 6
+            },
+            "front_door": {
+              "accounted": 2,
+              "unresolved": 4
+            },
+            "maintenance": {
+              "accounted": 5,
+              "unresolved": 1,
+              "scheduled": 3
+            },
+            "contract": {
+              "accounted": 6,
+              "unresolved": 0,
+              "scheduled_or_retained": 4,
+              "claim": "accountable_not_physically_purged"
+            },
+            "decision": {
+              "statement": {
+                "accounted": 0,
+                "unresolved": 6
+              },
+              "front_door": {
+                "accounted": 2,
+                "unresolved": 4
+              },
+              "maintenance": {
+                "accounted": 5,
+                "unresolved": 1,
+                "scheduled": 3
+              },
+              "contract": {
+                "accounted": 6,
+                "unresolved": 0,
+                "scheduled_or_retained": 4,
+                "claim": "accountable_not_physically_purged"
+              },
+              "dispositions": {
+                "serving_row": "removed",
+                "s3_current": "delete_marker",
+                "s3_prior": "lifecycle_scheduled",
+                "iceberg_snapshot": "expiration_scheduled",
+                "kafka_key": "tombstone_compaction_scheduled",
+                "backup": "retained_until_2027-01-15"
+              }
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Amazon S3 User Guide: Deleting object versions from a versioning-enabled bucket",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html",
+        "Current AWS primary documentation checked December 16, 2026. A delete without a version ID adds a delete marker and retains the prior object as a noncurrent version; permanent version deletion is separate."
+      ],
+      [
+        "Apache Iceberg: Maintenance",
+        "https://iceberg.apache.org/docs/latest/maintenance/",
+        "Current Apache Iceberg primary documentation checked December 16, 2026. Snapshots accumulate until expiration, and data files are not deleted while a retained snapshot still references them."
+      ],
+      [
+        "Apache Kafka: Design—log compaction",
+        "https://kafka.apache.org/design/",
+        "Current Apache Kafka primary documentation checked December 16, 2026. A null-valued record is a tombstone; compaction and tombstone retention are asynchronous log-lifecycle mechanisms."
+      ],
+      [
+        "Apache Kafka 4.3: Topic configuration",
+        "https://kafka.apache.org/43/generated/topic_config.html",
+        "Apache Kafka 4.3 primary configuration reference checked December 16, 2026. The delete.retention.ms setting controls how long tombstones are retained for compacted topics."
+      ],
+      [
+        "NIST SP 800-88 Rev. 2: Guidelines for Media Sanitization",
+        "https://csrc.nist.gov/pubs/sp/800/88/r2/final",
+        "NIST primary guidance published September 2025, with a planning-note update dated July 17, 2026; checked December 16, 2026. It describes an enterprise media-sanitization program and evidence appropriate to the media and risk."
+      ]
+    ],
+    "visual_explanation": "The visual answers which retained representations have a defensible disposition. A central acct-42 request fans out to six nodes. The SQL-only state accounts for one. The delete-marker state accounts for two but leaves the prior S3 version red. Maintenance turns three more nodes blue because cleanup is scheduled, not proven complete. The final state turns the backup purple—explicitly retained—so the graph reaches 6/6 accounted without claiming every byte is gone.",
+    "written_questions": [
+      "Draw the deletion graph for one customer identifier in your platform. Include at least one serving copy, versioned object or snapshot, event/log copy, downstream derivative, and backup. Give each node a disposition and evidence owner.",
+      "Write the completion statement you would expose to support or compliance. Separate inaccessible-now, cleanup-scheduled, retained-by-policy, blocked, and verified-sanitized states; name one claim your evidence cannot support."
+    ],
+    "source_checked_on": "2026-12-16"
+  }
+]
