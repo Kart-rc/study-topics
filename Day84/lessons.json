@@ -1,0 +1,253 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Unit cost needs a value denominator—not a smaller cloud bill",
+    "goal": "Judge platform efficiency by the cost of a successful unit of value, then use attributable cost data to find the controllable waste behind that number.",
+    "tag": "Distinguished Engineer · unit economics · platform strategy",
+    "concept": "<p>A delivery company can cut fuel spending by leaving half its packages at the depot. The fuel bill is lower, but the service is worse. A data platform can make the same mistake when it celebrates a lower AWS bill without asking how much useful work completed.</p><p>A <strong>unit cost</strong> divides an agreed cost numerator by a stable value denominator. For a Spark platform, “dollars per input terabyte” measures resource efficiency. “Dollars per successful, SLA-compliant terabyte” is closer to delivered value because failed and late processing does not inflate the denominator. A business unit—such as cost per settled account or accepted risk decision—can be stronger still when the platform can join it reliably.</p><p>The denominator changes behavior. If retries scan the same input three times, input terabytes make activity look productive. Successful output makes retry waste visible. The numerator needs equal care: choose billed, effective, or allocated cost deliberately; retain an unallocated bucket; and publish the split method. Never force every shared dollar onto a team merely to make the allocation total look complete.</p><p><strong>Foundation.</strong> The FinOps unit-economics capability distinguishes resource-efficiency metrics from business-value metrics. <strong>New development.</strong> FOCUS 1.5 was ratified on December 3, 2026 and publicly announced on December 10. It adds requester-attribution fields and <code>AllocatedServiceName</code>, which can improve attribution as providers adopt the specification. It does not supply your business-value denominator, and a requester is not always the beneficiary. <strong>Architecture claim.</strong> A Distinguished Engineer should make the numerator, denominator, attribution method, data quality, and decision the metric is allowed to drive explicit before using it for targets or chargeback.</p>",
+    "example": "<p>A synthetic shared Spark platform starts at <strong>$120,000</strong> per month. It accepts 12,000 TB and delivers 10,800 successful, SLA-compliant TB. The bill is $10.00 per input TB and $11.11 per successful TB.</p><p>After an apparent optimization, the bill falls to <strong>$105,000</strong>, a 12.5% reduction. Input remains 12,000 TB, so cost per input TB improves to $8.75. But repeated failures reduce successful output to 8,000 TB. Cost per successful TB rises to <strong>$13.13</strong>, 18.1% worse than the baseline.</p><p>An attributable view splits the $105,000 into $72,000 productive processing, $18,000 failed retries, and $15,000 shared/idle cost. A modeled intervention reduces retry waste to $4,000 and recovers output to 10,000 successful TB. At $91,000, the modeled unit cost becomes $9.10. That is a hypothesis to test, not a forecast guarantee. The decision trace says what evidence would make the investment rational; it does not prove the intervention will deliver those values.</p>",
+    "use_case": {
+      "when": "Use unit economics when total platform spend moves in a different direction from reliability, throughput, customer activity, or business value—or when teams need a shared basis for placement and optimization decisions.",
+      "example": "Join AWS CUR 2.0 or FOCUS-conformant effective/allocated cost with Spark job outcomes: successful SLA-compliant bytes, accepted records, or completed business transactions. Keep failed scans and shared capacity visible instead of burying them inside raw input volume.",
+      "decision": "Choose one technical efficiency unit and one value-oriented unit. Define inclusion rules, time window, attribution method, late corrections, and an unallocated category. Use showback to validate the measure before chargeback. If workload complexity varies materially, use weighted units or separate cohorts rather than pretending every terabyte costs the same to serve."
+    },
+    "practice": "Move from the attractive $105k bill to input-TB and successful-TB denominators, then reveal the retry/shared split and a modeled intervention. Predict which metric reverses the apparent conclusion.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same fixed monthly values as the executed Python replay. It does not query AWS CUR, a FOCUS dataset, Spark telemetry, finance records, or business outcomes. The modeled retry intervention is not a forecast. Terabytes are not interchangeable across joins, skew, latency tiers, regions, quality checks, or regulatory controls. Allocation can move cost between teams without reducing it, requester identity may represent a gateway rather than the beneficiary, and unit cost can improve while absolute capacity, resilience, quality, or customer value deteriorates.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.unit-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.unit-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.unit-metric strong{display:block;color:#d6f4b5;font-size:1.15rem}.unit-viz{background:#edf4ee;border-radius:12px;padding:8px;margin:14px 0}.unit-viz svg{display:block;width:100%;height:auto;min-height:280px}.unit-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.unit-note{color:#ffd2aa}.unit-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.9rem}.unit-swatch{display:inline-block;width:13px;height:13px;margin-right:4px;border-radius:3px}.productive{background:#79d18d}.retry{background:#ff9e8f}.shared{background:#89c8f7}.output{background:#ffd084}@media(max-width:760px){.unit-metrics{grid-template-columns:1fr}.unit-viz svg{min-height:230px}}</style><div id=\"world\"><label>decision view <select id=\"unitCase\"><option value=\"bill\">1 · total bill only</option><option value=\"input\">2 · cost per input TB</option><option value=\"value\">3 · cost per successful TB</option><option value=\"action\">4 · attribute waste and model a fix</option></select></label><div id=\"unitWorld\" class=\"world\"></div></div>",
+    "js": "const unitCases={bill:{bill:'$105k (−12.5%)',denominator:'hidden',unit:'not computed',decision:'LOWER BILL; VALUE UNKNOWN',detail:'Spend fell, but this view cannot say whether the platform became more efficient.'},input:{bill:'$105k',denominator:'12,000 input TB',unit:'$8.75 / input TB',decision:'RESOURCE METRIC LOOKS BETTER',detail:'Repeated failed scans still count as activity, so input volume can reward waste.'},value:{bill:'$105k',denominator:'8,000 successful TB',unit:'$13.13 / successful TB',decision:'VALUE UNIT IS 18.1% WORSE',detail:'The smaller bill delivered much less successful output than the baseline.'},action:{bill:'$91k modeled',denominator:'10,000 successful TB',unit:'$9.10 / successful TB',decision:'TEST THE RETRY-WASTE HYPOTHESIS',detail:'Attribution suggests a controllable lever; an experiment must verify cost and output effects.'}};function unitRow(label,y,cost,success,segments,showOutput){const scale=4;let x=190;const colors={productive:'#79d18d',retry:'#ff9e8f',shared:'#89c8f7',total:'#557f7b'};const parts=segments.map(s=>{const w=s.v*scale,out='<rect x=\"'+x+'\" y=\"'+y+'\" width=\"'+w+'\" height=\"34\" fill=\"'+colors[s.k]+'\"/><text x=\"'+(x+w/2)+'\" y=\"'+(y+23)+'\" text-anchor=\"middle\" font-size=\"13\" fill=\"#183a35\">'+s.v+'k</text>';x+=w;return out}).join('');const output=showOutput?'<rect x=\"190\" y=\"'+(y+48)+'\" width=\"'+(success*40)+'\" height=\"22\" fill=\"#ffd084\"/><text x=\"'+(200+success*40)+'\" y=\"'+(y+64)+'\" font-size=\"13\" fill=\"#183a35\">'+success.toFixed(1)+'k successful TB</text>':'';return '<text x=\"15\" y=\"'+(y+23)+'\" font-size=\"16\" font-weight=\"700\" fill=\"#183a35\">'+label+'</text>'+parts+'<text x=\"'+(205+cost*4)+'\" y=\"'+(y+23)+'\" font-size=\"14\" fill=\"#183a35\">$'+cost+'k</text>'+output}function paintUnit(){const c=unitCases[unitCase.value],show=unitCase.value==='value'||unitCase.value==='action',split=unitCase.value==='action';let rows=unitRow('baseline',35,120,10.8,[{k:'total',v:120}],show)+unitRow('current',155,105,8,split?[{k:'productive',v:72},{k:'retry',v:18},{k:'shared',v:15}]:[{k:'total',v:105}],show);if(split)rows+=unitRow('modeled fix',275,91,10,[{k:'productive',v:72},{k:'retry',v:4},{k:'shared',v:15}],true);const svg='<svg viewBox=\"0 0 760 405\" role=\"img\" aria-label=\"Aligned monthly cost and successful-output bars\"><text x=\"190\" y=\"20\" font-size=\"14\" fill=\"#183a35\">same cost scale: $0–$120k</text>'+rows+'</svg>';unitWorld.innerHTML='<div class=unit-metrics><div class=unit-metric>cost numerator<strong>'+c.bill+'</strong></div><div class=unit-metric>value denominator<strong>'+c.denominator+'</strong></div><div class=unit-metric>unit cost<strong>'+c.unit+'</strong></div></div><div class=unit-viz>'+svg+'</div><div class=unit-legend><span><i class=\"unit-swatch productive\"></i>productive</span><span><i class=\"unit-swatch retry\"></i>failed retry</span><span><i class=\"unit-swatch shared\"></i>shared / idle</span><span><i class=\"unit-swatch output\"></i>successful output</span></div><p class=unit-note>Prediction check: which denominator makes the apparently cheaper month look worse?</p><p class=unit-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}unitCase.onchange=paintUnit;paintUnit();",
+    "questions": [
+      [
+        "The bill falls from $120k to $105k, but successful output falls from 10.8k to 8k TB. What happened to cost per successful TB?",
+        [
+          "It rises from about $11.11 to $13.13, so value efficiency worsens",
+          "It falls to $8.75 because input stayed constant",
+          "It cannot exceed the total bill percentage"
+        ],
+        0,
+        "The relevant division is cost by successful output. The denominator shrank faster than the numerator."
+      ],
+      [
+        "Why should FOCUS 1.5 requester identity not automatically become the chargeback owner?",
+        [
+          "A gateway, service account, or agent can make a request for a different beneficiary",
+          "Requester fields are always random",
+          "FOCUS forbids allocated costs"
+        ],
+        0,
+        "Requester attribution improves evidence, but the technical caller and the team or customer receiving value can differ."
+      ],
+      [
+        "When is successful terabytes a dangerous denominator?",
+        [
+          "When workload complexity, quality, latency, or business value differs enough that one TB is not comparable across cohorts",
+          "Whenever AWS CUR is enabled",
+          "Only when total cost increases"
+        ],
+        0,
+        "A stable unit must represent comparable work. Use weighted units, cohorts, or a closer business outcome when terabytes hide material differences."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "baseline={'cost_k':120,'input_k_tb':12,'successful_k_tb':10.8}; baseline['per_input']=round(baseline['cost_k']/baseline['input_k_tb'],2); baseline['per_success']=round(baseline['cost_k']/baseline['successful_k_tb'],2)",
+          "note": "The baseline costs $10.00 per input TB and $11.11 per successful TB."
+        },
+        {
+          "code": "current={'cost_k':105,'input_k_tb':12,'successful_k_tb':8}; current['bill_change_pct']=round((current['cost_k']/baseline['cost_k']-1)*100,1); current['per_input']=round(current['cost_k']/current['input_k_tb'],2)",
+          "note": "The bill falls 12.5% and the input-based unit improves to $8.75."
+        },
+        {
+          "code": "current['per_success']=int((current['cost_k']/current['successful_k_tb'])*100+0.5)/100; current['success_unit_change_pct']=round(((current['cost_k']/current['successful_k_tb'])/(baseline['cost_k']/baseline['successful_k_tb'])-1)*100,1)",
+          "note": "Using successful output reverses the conclusion: $13.13 per successful TB is 18.1% worse."
+        },
+        {
+          "code": "allocation={'productive_k':72,'failed_retry_k':18,'shared_idle_k':15}; modeled={'cost_k':72+4+15,'successful_k_tb':10}; modeled['per_success']=round(modeled['cost_k']/modeled['successful_k_tb'],2); decision={'baseline':baseline,'current':current,'allocation':allocation,'modeled_fix':modeled,'claim':'test_retry_waste_hypothesis'}",
+          "note": "Attribution identifies retry waste; the $9.10 modeled result is a testable hypothesis, not a guarantee."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "baseline": {
+            "cost_k": 120,
+            "input_k_tb": 12,
+            "successful_k_tb": 10.8,
+            "per_input": 10.0,
+            "per_success": 11.11
+          },
+          "current": {
+            "cost_k": 105,
+            "input_k_tb": 12,
+            "successful_k_tb": 8,
+            "bill_change_pct": -12.5,
+            "per_input": 8.75,
+            "per_success": 13.13,
+            "success_unit_change_pct": 18.1
+          },
+          "allocation": {
+            "productive_k": 72,
+            "failed_retry_k": 18,
+            "shared_idle_k": 15
+          },
+          "modeled_fix": {
+            "cost_k": 91,
+            "successful_k_tb": 10,
+            "per_success": 9.1
+          },
+          "claim": "test_retry_waste_hypothesis"
+        }
+      },
+      "limit": "This executed Python trace performs arithmetic over one authored monthly scenario. It does not query billing or telemetry systems, validate allocation quality, or forecast the intervention.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "baseline": {
+              "cost_k": 120,
+              "input_k_tb": 12,
+              "successful_k_tb": 10.8,
+              "per_input": 10.0,
+              "per_success": 11.11
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "baseline": {
+              "cost_k": 120,
+              "input_k_tb": 12,
+              "successful_k_tb": 10.8,
+              "per_input": 10.0,
+              "per_success": 11.11
+            },
+            "current": {
+              "cost_k": 105,
+              "input_k_tb": 12,
+              "successful_k_tb": 8,
+              "bill_change_pct": -12.5,
+              "per_input": 8.75
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "baseline": {
+              "cost_k": 120,
+              "input_k_tb": 12,
+              "successful_k_tb": 10.8,
+              "per_input": 10.0,
+              "per_success": 11.11
+            },
+            "current": {
+              "cost_k": 105,
+              "input_k_tb": 12,
+              "successful_k_tb": 8,
+              "bill_change_pct": -12.5,
+              "per_input": 8.75,
+              "per_success": 13.13,
+              "success_unit_change_pct": 18.1
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "baseline": {
+              "cost_k": 120,
+              "input_k_tb": 12,
+              "successful_k_tb": 10.8,
+              "per_input": 10.0,
+              "per_success": 11.11
+            },
+            "current": {
+              "cost_k": 105,
+              "input_k_tb": 12,
+              "successful_k_tb": 8,
+              "bill_change_pct": -12.5,
+              "per_input": 8.75,
+              "per_success": 13.13,
+              "success_unit_change_pct": 18.1
+            },
+            "allocation": {
+              "productive_k": 72,
+              "failed_retry_k": 18,
+              "shared_idle_k": 15
+            },
+            "modeled": {
+              "cost_k": 91,
+              "successful_k_tb": 10,
+              "per_success": 9.1
+            },
+            "decision": {
+              "baseline": {
+                "cost_k": 120,
+                "input_k_tb": 12,
+                "successful_k_tb": 10.8,
+                "per_input": 10.0,
+                "per_success": 11.11
+              },
+              "current": {
+                "cost_k": 105,
+                "input_k_tb": 12,
+                "successful_k_tb": 8,
+                "bill_change_pct": -12.5,
+                "per_input": 8.75,
+                "per_success": 13.13,
+                "success_unit_change_pct": 18.1
+              },
+              "allocation": {
+                "productive_k": 72,
+                "failed_retry_k": 18,
+                "shared_idle_k": 15
+              },
+              "modeled_fix": {
+                "cost_k": 91,
+                "successful_k_tb": 10,
+                "per_success": 9.1
+              },
+              "claim": "test_retry_waste_hypothesis"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "FinOps Framework: Unit Economics capability",
+        "https://www.finops.org/framework/capabilities/unit-economics/",
+        "Current FinOps Foundation primary framework guidance checked December 17, 2026. It distinguishes resource-efficiency unit metrics from business unit metrics and ties technology spend to value measurements."
+      ],
+      [
+        "FOCUS 1.5 release scope",
+        "https://focus.finops.org/focus-1-5-release-scope/",
+        "FOCUS Working Group primary release guidance published December 10, 2026 and checked December 17, 2026. Version 1.5 was ratified December 3 and adds requester attribution, Allocated Service Name, AI billing fields, and a preview SKU Price dataset."
+      ],
+      [
+        "FOCUS 1.5: Data Generator-Calculated Split Cost Allocation Handling",
+        "https://focus.finops.org/docs/specification/v1-5/attributes/data-generator-calculated-split-cost-allocation-handling/",
+        "FOCUS 1.5 normative specification checked December 17, 2026. Allocated summable metrics must reconcile to the origin charge, and the allocation method must be documented."
+      ],
+      [
+        "FOCUS 1.5: Cost and Usage dataset",
+        "https://focus.finops.org/docs/specification/v1-5/datasets/cost-and-usage/",
+        "FOCUS 1.5 normative specification checked December 17, 2026. Defines cost/usage dimensions and metrics, including conditional requester and allocated-service fields."
+      ],
+      [
+        "AWS Well-Architected: Configure detailed cost information sources",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/fnd06-bp01.html",
+        "Current AWS primary guidance checked December 17, 2026. Recommends granular cost data, resource IDs and tags, CUR 2.0, and split cost allocation data for container workloads."
+      ]
+    ],
+    "visual_explanation": "The visual answers why a smaller bill can mean worse platform value. Every cost bar uses the same $0–$120k scale. The bill view shows $105k below the $120k baseline. Revealing successful output shows 8k TB below 10.8k, which changes unit cost from $11.11 to $13.13. The attribution view splits the current $105k into productive, failed-retry, and shared/idle segments, then labels the $91k/$10k-output intervention as modeled rather than observed.",
+    "written_questions": [
+      "Define one technical unit and one value unit for your data platform. Write the numerator, denominator, inclusion rules, time window, and the decision each metric is allowed to drive.",
+      "Sketch the reconciliation from shared platform cost to team or service allocations. Preserve an unallocated bucket, name the allocation method, and identify one case where requester identity differs from the beneficiary."
+    ],
+    "source_checked_on": "2026-12-17"
+  }
+]
