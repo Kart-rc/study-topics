@@ -1,0 +1,297 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Quota headroom is not isolation—one tenant can still spend it",
+    "goal": "Separate capacity headroom, per-tenant fairness, and fault isolation so a larger shared limit is never mistaken for a smaller blast radius.",
+    "tag": "Distinguished Engineer · multi-tenancy · cell architecture",
+    "concept": "<p>Increasing an apartment building's electrical service does not give every apartment its own breaker. One resident can still consume the shared supply. A bigger service entrance provides <strong>headroom</strong>; individual breakers enforce <strong>fairness</strong>; separate panels contain a larger class of faults. Platform limits work the same way.</p><p>An account, Region, cluster, or broker quota answers, “How much can this shared boundary consume?” Raising it delays exhaustion, but it does not reserve capacity for tenant B when tenant A surges. A per-tenant or per-client quota answers, “How much may this identity consume?” It can protect B from A's demand, yet both tenants may still share deployment, control-plane, account-limit, poison-pill, and state-corruption failure modes. A <strong>cell</strong> is a bounded, independently deployable failure domain. Cells contain more failure classes, but introduce placement, duplication, evacuation, and routing work.</p><p><strong>Foundation.</strong> AWS Service Quotas defines account-, resource-, or Region-scoped maxima; Apache Kafka supports client quotas to prevent high-volume clients from monopolizing broker resources. <strong>Current architecture guidance.</strong> AWS Well-Architected recommends bounded, independent cells with minimal cross-cell interaction, monitored placement capacity, and enough unused capacity for failover. <strong>Architecture claim.</strong> A Distinguished Engineer should name the protected resource, the admitted identity, and the failure boundary separately. “We raised the quota” is a capacity statement, not an isolation argument.</p>",
+    "example": "<p>A synthetic regional data platform has 100 shared execution slots. Tenant A asks for 85 and tenant B asks for 20. Under first-come allocation, A receives 85 and B receives 15, so B is short by 5.</p><p>The team raises the shared limit to 140. A then surges to 125 while B still asks for 20. A receives 125 and B again receives 15. The threshold moved, but the noisy-neighbor mechanism did not. Adding per-tenant budgets—70 for A and 30 for B—lets B receive all 20 slots. That fixes this fairness problem, but both tenants still occupy one cluster and account failure domain.</p><p>Finally, the team places each tenant in an independent bounded cell. When A's cell is impaired, B's healthy cell still serves 20 slots. The affected-tenant count falls from two to one for that modeled failure. The shared router remains a dependency, and cell B needs enough spare capacity only if the design promises to evacuate A into it.</p>",
+    "use_case": {
+      "when": "Use this distinction when a shared Spark, Kafka, Kubernetes, or AWS-account platform has bursty tenants and leaders propose quota increases as the resilience fix.",
+      "example": "For Kafka, apply user/client-id quotas when one producer can monopolize broker throughput. For AWS-hosted Spark, protect tenant admission and concurrency first; choose separate accounts or bounded cells when deployments, state, poison data, or account-scoped limits must also be contained.",
+      "decision": "Start with the cheapest control that covers the failure: headroom for aggregate exhaustion, tenant budgets for fairness, and cells for independent failure containment. Document the placement key, tested cell maximum, remaining shared dependencies, failover promise, and the spare capacity that promise requires."
+    },
+    "practice": "Move through shared capacity, raised headroom, per-tenant budgets, and separate cells. Before each view, predict B's served slots and how many tenants share the relevant failure boundary.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same fixed demands and caps as the executed Python replay. It does not contact AWS, Kafka, Spark, or Kubernetes; it does not model queueing, scheduler policy, throttling delay, partitions, state movement, cell placement, or cost. First-come allocation is deliberately simple. Per-tenant budgets can waste idle capacity unless borrowing is designed. Cells do not remove shared routers, identity, DNS, artifacts, or control planes. A cell failure is modeled as total loss, and the model does not claim that B can absorb A without explicit evacuation capacity and tested data movement.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.iso-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.iso-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.iso-metric strong{display:block;color:#d6f4b5;font-size:1.12rem}.iso-viz{background:#edf4ee;border-radius:12px;padding:8px;margin:14px 0}.iso-viz svg{display:block;width:100%;height:auto;min-height:290px}.iso-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.iso-note{color:#ffd2aa}@media(max-width:760px){.iso-metrics{grid-template-columns:1fr}.iso-viz svg{min-height:245px}}</style><div id=\"world\"><label>architecture view <select id=\"isoCase\"><option value=\"shared\">1 · shared quota</option><option value=\"raised\">2 · raised quota</option><option value=\"budgeted\">3 · tenant budgets</option><option value=\"cells\">4 · bounded cells</option></select></label><div id=\"isoWorld\" class=\"world\"></div></div>",
+    "js": "const isoCases={shared:{a:85,b:15,bShort:5,boundary:'2 tenants',decision:'B IS THROTTLED',detail:'The 100-slot pool is exhausted; both tenants share the same resource and failure boundary.'},raised:{a:125,b:15,bShort:5,boundary:'2 tenants',decision:'MORE HEADROOM, SAME INTERFERENCE',detail:'The pool grew to 140, but A grew with it. B is still short 5 slots.'},budgeted:{a:70,b:20,bShort:0,boundary:'2 tenants',decision:'FAIRNESS PROTECTED; FAILURE DOMAIN SHARED',detail:'A cannot consume tenant B budget. A and B still share the cluster/account boundary.'},cells:{a:0,b:20,bShort:0,boundary:'1 tenant',decision:'A FAILURE IS CONTAINED',detail:'B stays served in its healthy cell. The router remains a shared dependency.'}};function poolSvg(kind,c){if(kind==='cells')return '<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Two independent cells behind a shared router\"><rect x=\"285\" y=\"20\" width=\"190\" height=\"55\" rx=\"12\" fill=\"#ffd084\" stroke=\"#8a5b13\" stroke-width=\"3\"/><text x=\"380\" y=\"53\" text-anchor=\"middle\" fill=\"#183a35\" font-weight=\"700\">shared router</text><path d=\"M330 75 L220 130 M430 75 L540 130\" stroke=\"#557f7b\" stroke-width=\"5\"/><rect x=\"70\" y=\"130\" width=\"300\" height=\"145\" rx=\"18\" fill=\"#ffe1db\" stroke=\"#a43d32\" stroke-width=\"4\"/><rect x=\"390\" y=\"130\" width=\"300\" height=\"145\" rx=\"18\" fill=\"#dff3ce\" stroke=\"#277761\" stroke-width=\"4\"/><text x=\"220\" y=\"175\" text-anchor=\"middle\" fill=\"#183a35\" font-size=\"21\" font-weight=\"700\">cell A · impaired</text><text x=\"220\" y=\"215\" text-anchor=\"middle\" fill=\"#183a35\">served 0 / cap 70</text><text x=\"540\" y=\"175\" text-anchor=\"middle\" fill=\"#183a35\" font-size=\"21\" font-weight=\"700\">cell B · healthy</text><text x=\"540\" y=\"215\" text-anchor=\"middle\" fill=\"#183a35\">served 20 / cap 30</text><text x=\"380\" y=\"310\" text-anchor=\"middle\" fill=\"#183a35\">independent deployment and resource boundaries</text></svg>';const limit=kind==='shared'?100:kind==='raised'?140:100,aCap=kind==='budgeted'?70:c.a,bCap=kind==='budgeted'?30:c.b,aW=Math.max(1,aCap/limit*620),bW=Math.max(1,bCap/limit*620),aServ=c.a/limit*620,bServ=c.b/limit*620;return '<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Shared pool allocation for tenants A and B\"><text x=\"70\" y=\"35\" fill=\"#183a35\" font-size=\"18\" font-weight=\"700\">shared cluster/account boundary · '+limit+' slots</text><rect x=\"70\" y=\"60\" width=\"620\" height=\"90\" rx=\"16\" fill=\"#fff\" stroke=\"#557f7b\" stroke-width=\"4\"/>'+(kind==='budgeted'?'<rect x=\"70\" y=\"60\" width=\"434\" height=\"90\" fill=\"none\" stroke=\"#a43d32\" stroke-width=\"3\" stroke-dasharray=\"8 6\"/><rect x=\"504\" y=\"60\" width=\"186\" height=\"90\" fill=\"none\" stroke=\"#277761\" stroke-width=\"3\" stroke-dasharray=\"8 6\"/>':'')+'<rect x=\"70\" y=\"60\" width=\"'+aServ+'\" height=\"90\" rx=\"12\" fill=\"#ff9e8f\"/><rect x=\"'+(70+aServ)+'\" y=\"60\" width=\"'+bServ+'\" height=\"90\" fill=\"#79d18d\"/><text x=\"85\" y=\"112\" fill=\"#183a35\" font-weight=\"700\">A served '+c.a+'</text><text x=\"'+Math.min(620,85+aServ)+'\" y=\"135\" fill=\"#183a35\" font-weight=\"700\">B '+c.b+'</text><rect x=\"70\" y=\"195\" width=\"620\" height=\"70\" rx=\"12\" fill=\"#f8fbf8\" stroke=\"#557f7b\" stroke-width=\"3\"/><text x=\"90\" y=\"225\" fill=\"#183a35\">tenant A demand: '+(kind==='shared'?85:125)+'</text><text x=\"90\" y=\"250\" fill=\"#183a35\">tenant B demand: 20 · shortfall: '+c.bShort+'</text><text x=\"380\" y=\"310\" text-anchor=\"middle\" fill=\"#183a35\">'+(kind==='budgeted'?'budgets reserve admission; cluster failure still reaches both':'one shared admission and failure boundary')+'</text></svg>'}function paintIso(){const c=isoCases[isoCase.value];isoWorld.innerHTML='<div class=iso-metrics><div class=iso-metric>tenant A served<strong>'+c.a+' slots</strong></div><div class=iso-metric>tenant B served<strong>'+c.b+' slots · short '+c.bShort+'</strong></div><div class=iso-metric>tenants in modeled boundary<strong>'+c.boundary+'</strong></div></div><div class=iso-viz>'+poolSvg(isoCase.value,c)+'</div><p class=iso-note>Prediction check: does the next control change capacity, fairness, fault containment—or more than one?</p><p class=iso-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}isoCase.onchange=paintIso;paintIso();",
+    "questions": [
+      [
+        "The shared limit rises from 100 to 140 while A's demand rises from 85 to 125 and B still needs 20. Under the example's first-come policy, what happens to B?",
+        [
+          "B still receives 15 and remains short 5",
+          "B receives 20 because the quota increased",
+          "B is isolated from A's demand"
+        ],
+        0,
+        "A consumes 125 of 140 slots, leaving 15. Raising the aggregate ceiling did not reserve capacity for B."
+      ],
+      [
+        "Why is a per-tenant quota not the same as a cell?",
+        [
+          "It can enforce fairness while tenants still share deployment, account, control-plane, and state failure modes",
+          "Tenant quotas always create separate AWS accounts",
+          "Cells only change billing labels"
+        ],
+        0,
+        "Admission limits protect a resource allocation. A cell is a bounded failure domain with independent operation and deployment."
+      ],
+      [
+        "When can a cell design still fail to isolate tenants?",
+        [
+          "When the router, shared state, identity path, or cross-cell synchronization becomes a critical shared dependency",
+          "Whenever cells have fixed capacity",
+          "Only when tenant demand is below quota"
+        ],
+        0,
+        "Cells reduce scope of impact; they do not make shared dependencies disappear. Those dependencies must be minimized and designed explicitly."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "shared_limit=100; demand={'A':85,'B':20}; shared={'A':min(demand['A'],shared_limit),'B':min(demand['B'],max(0,shared_limit-demand['A']))}; shared['B_shortfall']=demand['B']-shared['B']; shared['failure_domain_tenants']=2",
+          "note": "In the 100-slot shared pool, A receives 85 and B receives 15; B is short 5 and both tenants share the boundary."
+        },
+        {
+          "code": "raised_limit=140; surge={'A':125,'B':20}; raised={'A':min(surge['A'],raised_limit),'B':min(surge['B'],max(0,raised_limit-surge['A']))}; raised['B_shortfall']=surge['B']-raised['B']; raised['failure_domain_tenants']=2",
+          "note": "The larger quota moves the threshold, but A's surge consumes the new headroom and B is still short 5."
+        },
+        {
+          "code": "caps={'A':70,'B':30}; budgeted={name:min(surge[name],caps[name]) for name in ('A','B')}; budgeted['A_shortfall']=surge['A']-budgeted['A']; budgeted['B_shortfall']=surge['B']-budgeted['B']; budgeted['failure_domain_tenants']=2",
+          "note": "Tenant budgets protect B's allocation, although a shared cluster or account failure can still affect both tenants."
+        },
+        {
+          "code": "cell_state={'A':'impaired','B':'healthy'}; cells={'A_served':0,'B_served':min(surge['B'],caps['B']),'impacted_tenants':1,'shared_router':'still_shared'}; decision={'shared':shared,'raised':raised,'budgeted':budgeted,'cells':cells,'rule':'headroom != fairness != isolation'}",
+          "note": "Independent cells contain A's modeled failure to one tenant; the router remains explicitly shared."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "shared": {
+            "A": 85,
+            "B": 15,
+            "B_shortfall": 5,
+            "failure_domain_tenants": 2
+          },
+          "raised": {
+            "A": 125,
+            "B": 15,
+            "B_shortfall": 5,
+            "failure_domain_tenants": 2
+          },
+          "budgeted": {
+            "A": 70,
+            "B": 20,
+            "A_shortfall": 55,
+            "B_shortfall": 0,
+            "failure_domain_tenants": 2
+          },
+          "cells": {
+            "A_served": 0,
+            "B_served": 20,
+            "impacted_tenants": 1,
+            "shared_router": "still_shared"
+          },
+          "rule": "headroom != fairness != isolation"
+        }
+      },
+      "limit": "This executed Python trace performs deterministic allocation over one authored scenario. It proves the arithmetic shown, not scheduler, Kafka, AWS, failover, or cell behavior in a real platform.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "shared_limit": 100,
+            "demand": {
+              "A": 85,
+              "B": 20
+            },
+            "shared": {
+              "A": 85,
+              "B": 15,
+              "B_shortfall": 5,
+              "failure_domain_tenants": 2
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "shared_limit": 100,
+            "demand": {
+              "A": 85,
+              "B": 20
+            },
+            "shared": {
+              "A": 85,
+              "B": 15,
+              "B_shortfall": 5,
+              "failure_domain_tenants": 2
+            },
+            "raised_limit": 140,
+            "surge": {
+              "A": 125,
+              "B": 20
+            },
+            "raised": {
+              "A": 125,
+              "B": 15,
+              "B_shortfall": 5,
+              "failure_domain_tenants": 2
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "shared_limit": 100,
+            "demand": {
+              "A": 85,
+              "B": 20
+            },
+            "shared": {
+              "A": 85,
+              "B": 15,
+              "B_shortfall": 5,
+              "failure_domain_tenants": 2
+            },
+            "raised_limit": 140,
+            "surge": {
+              "A": 125,
+              "B": 20
+            },
+            "raised": {
+              "A": 125,
+              "B": 15,
+              "B_shortfall": 5,
+              "failure_domain_tenants": 2
+            },
+            "caps": {
+              "A": 70,
+              "B": 30
+            },
+            "budgeted": {
+              "A": 70,
+              "B": 20,
+              "A_shortfall": 55,
+              "B_shortfall": 0,
+              "failure_domain_tenants": 2
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "shared_limit": 100,
+            "demand": {
+              "A": 85,
+              "B": 20
+            },
+            "shared": {
+              "A": 85,
+              "B": 15,
+              "B_shortfall": 5,
+              "failure_domain_tenants": 2
+            },
+            "raised_limit": 140,
+            "surge": {
+              "A": 125,
+              "B": 20
+            },
+            "raised": {
+              "A": 125,
+              "B": 15,
+              "B_shortfall": 5,
+              "failure_domain_tenants": 2
+            },
+            "caps": {
+              "A": 70,
+              "B": 30
+            },
+            "budgeted": {
+              "A": 70,
+              "B": 20,
+              "A_shortfall": 55,
+              "B_shortfall": 0,
+              "failure_domain_tenants": 2
+            },
+            "cell_state": {
+              "A": "impaired",
+              "B": "healthy"
+            },
+            "cells": {
+              "A_served": 0,
+              "B_served": 20,
+              "impacted_tenants": 1,
+              "shared_router": "still_shared"
+            },
+            "decision": {
+              "shared": {
+                "A": 85,
+                "B": 15,
+                "B_shortfall": 5,
+                "failure_domain_tenants": 2
+              },
+              "raised": {
+                "A": 125,
+                "B": 15,
+                "B_shortfall": 5,
+                "failure_domain_tenants": 2
+              },
+              "budgeted": {
+                "A": 70,
+                "B": 20,
+                "A_shortfall": 55,
+                "B_shortfall": 0,
+                "failure_domain_tenants": 2
+              },
+              "cells": {
+                "A_served": 0,
+                "B_served": 20,
+                "impacted_tenants": 1,
+                "shared_router": "still_shared"
+              },
+              "rule": "headroom != fairness != isolation"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "AWS Service Quotas User Guide",
+        "https://docs.aws.amazon.com/servicequotas/latest/userguide/",
+        "Current AWS primary documentation checked December 18, 2026. Service quotas are maximum values for resources or operations, scoped by account, resource, or Region; some are adjustable."
+      ],
+      [
+        "AWS Well-Architected REL10-BP03: Use bulkhead architectures",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10-bp03.html",
+        "Current AWS primary guidance checked December 18, 2026. Cells should be independent, bounded, avoid shared state, and minimize cross-cell interaction."
+      ],
+      [
+        "AWS Well-Architected: Cell placement",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/cell-placement.html",
+        "Current AWS primary guidance checked December 18, 2026. Placement should monitor cell capacity and quotas and retain enough gap for the intended failover strategy."
+      ],
+      [
+        "AWS Well-Architected: Resilience of the cell router",
+        "https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/about-resilience-of-the-cell-router.html",
+        "Current AWS primary guidance checked December 18, 2026. The routing layer is itself a shared component and must be designed for resilience."
+      ],
+      [
+        "Apache Kafka 4.2 basic operations: quotas",
+        "https://kafka.apache.org/42/operations/basic-kafka-operations/",
+        "Apache Kafka 4.2 primary operations documentation checked December 18, 2026. User and client-id quotas can bound high-volume clients and protect broker resources."
+      ]
+    ],
+    "visual_explanation": "The first two views use one shared boundary and the same allocation mechanism: the limit grows from 100 to 140, but A's demand grows from 85 to 125 and B remains at 15 served. The third view draws tenant-budget boundaries inside the shared cluster: B is protected, yet the outer cluster/account boundary still surrounds both tenants. The fourth view draws two independently bounded cells behind a shared router; failure color is confined to A while B remains green.",
+    "written_questions": [
+      "For one shared data-platform resource, name the aggregate quota, tenant identity, fairness control, and failure boundary. Which failure does each control actually cover?",
+      "Draft a cell-placement rule for a bursty tenant. Include tested cell maximum, evacuation promise, spare-capacity calculation, and one shared dependency that remains outside the cell."
+    ],
+    "source_checked_on": "2026-12-18"
+  }
+]
