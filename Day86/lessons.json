@@ -1,0 +1,314 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "If recovery must create capacity, the control plane is still in your blast radius",
+    "goal": "Audit a recovery path for control-plane work, then decide when pre-provisioned capacity and bounded degradation are required to meet the recovery objective.",
+    "tag": "Distinguished Engineer · static stability · recovery design",
+    "concept": "<p>An emergency exit is not independent if the receptionist must create a new badge while the building is on fire. The door may be healthy, but the recovery path still depends on the system that issues access. Cloud recovery has the same trap: a runbook says “fail over,” but its first steps create instances, nodes, routes, roles, or storage.</p><p>A <strong>control plane</strong> changes the system: create, update, delete, scale, or describe resources. A <strong>data plane</strong> does the ordinary useful work with resources that already exist. AWS calls a design <strong>statically stable</strong> when it can keep operating through an impairment without needing dynamic changes from an impaired dependency. That can mean pre-provisioning enough capacity, retaining last-known configuration, starting independently, or queuing bounded updates asynchronously.</p><p>Static does not mean “nothing ever changes,” and it does not mean every workload must run active-active. It means the failure state is prepared before the failure. The capacity, routes, roles, configuration, and operator path required by the recovery objective already exist and have been rehearsed. The tradeoff is standing cost and operational complexity. The bound also matters: pre-provisioned capacity that handles normal demand after one zone fails may still overload during a simultaneous demand surge.</p><p><strong>Foundation.</strong> The 2019 Amazon Builders' Library article explains static stability using Availability Zones. <strong>Current guidance.</strong> AWS Well-Architected REL11-BP04 says to minimize control-plane operations during recovery, while REL13-BP02 ties the standing recovery state to explicit RTO, RPO, and cost choices. <strong>Architecture claim.</strong> A Distinguished Engineer should make every recovery action visible, classify it as data plane or control plane, and reserve only the standing capacity justified by the business objective. This lesson makes no new product-release claim.</p>",
+    "example": "<p>A synthetic multi-AZ data platform needs <strong>80 execution slots</strong>. Its inexpensive normal layout is A=40, B=20, C=20. All 80 slots serve demand while every zone is healthy.</p><p>Zone A then fails. The runbook plans to launch 40 new slots in B and C, but the compute control plane is unavailable during the incident. Only the 40 existing slots remain, so 40 units of work are unserved. Automation did not remove the dependency; it only called the dependency faster.</p><p>A statically stable layout pre-provisions A=40, B=40, C=40. It costs 50% more standing capacity than the 80-slot baseline, but after losing A, B and C already provide 80 slots. No capacity-creation action is needed. If demand simultaneously rises to 105, the design still serves only 80 and sheds or defers 25. That is the explicit bound: one-zone loss at normal demand, not unlimited recovery.</p>",
+    "use_case": {
+      "when": "Use this analysis when a recovery objective assumes fast failover but the runbook launches EKS nodes, creates EMR capacity, changes Route 53 records, provisions storage, or fetches configuration from the impaired location.",
+      "example": "For an hourly Spark estate, reserve enough warm worker capacity for tier-1 pipelines after one-zone loss, pre-create IAM roles and queues, and defer lower-tier backfills. For Kubernetes, adding pods to existing over-provisioned nodes avoids the stronger dependency on adding nodes during the incident.",
+      "decision": "List every action from detection to restored service. Mark each create/update/delete/scale/describe step as a control-plane dependency. If the promised RTO cannot tolerate that dependency, pre-provision or choose a data-plane switch. Size the standing state to a named failure and demand envelope, then load-shed outside the bound."
+    },
+    "practice": "Move from the cheap normal layout to a failed dynamic recovery, then to pre-provisioned recovery and an overload boundary. Predict served demand and control-plane actions before revealing each state.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same fixed zone capacities as the executed Python replay. It does not call AWS, EKS, EMR, Route 53, or ARC and does not model provisioning latency, quotas, data replication, scheduler behavior, credential expiry, correlated failures, or cost beyond a simple slot count. A whole-zone loss and an unavailable capacity control plane are authored assumptions. Pre-provisioning compute alone does not make data, routes, identity, configuration, monitoring, operator access, or failback statically stable. The 50% overhead is specific to this 40/20/20 example, not a universal recommendation.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.stable-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.stable-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.stable-metric strong{display:block;color:#d6f4b5;font-size:1.12rem}.stable-viz{background:#edf4ee;border-radius:12px;padding:8px;margin:14px 0}.stable-viz svg{display:block;width:100%;height:auto;min-height:330px}.stable-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.stable-note{color:#ffd2aa}@media(max-width:760px){.stable-metrics{grid-template-columns:1fr}.stable-viz svg{min-height:270px}}</style><div id=\"world\"><label>recovery view <select id=\"stableCase\"><option value=\"normal\">1 · cheap normal state</option><option value=\"coupled\">2 · zone loss + blocked scaling</option><option value=\"static\">3 · pre-provisioned recovery</option><option value=\"surge\">4 · demand exceeds the bound</option></select></label><div id=\"stableWorld\" class=\"world\"></div></div>",
+    "js": "const stableCases={normal:{zones:[40,20,20],health:['ok','ok','ok'],demand:80,served:80,short:0,actions:0,cp:'available',decision:'NORMAL STATE SERVES 80',detail:'The inexpensive layout exactly meets normal demand while all three zones are healthy.'},coupled:{zones:[0,20,20],health:['fail','ok','ok'],demand:80,served:40,short:40,actions:1,cp:'unavailable',decision:'RECOVERY IS BLOCKED',detail:'The runbook needs one launch/scale action for 40 slots, but that control-plane action cannot complete.'},static:{zones:[0,40,40],health:['fail','ok','ok'],demand:80,served:80,short:0,actions:0,cp:'unavailable',decision:'FAILURE STATE WAS PREPARED',detail:'Existing B and C capacity absorbs normal demand without creating resources during the incident.'},surge:{zones:[0,40,40],health:['fail','ok','ok'],demand:105,served:80,short:25,actions:0,cp:'unavailable',decision:'STATIC STABILITY HAS A BOUND',detail:'One-zone loss is covered at normal demand; 25 surge units must be shed, delayed, or served by a stronger design.'}};function stableSvg(c,kind){const zoneX=[55,265,475],names=['AZ A','AZ B','AZ C'];let zones='';for(let i=0;i<3;i++){const bad=c.health[i]==='fail',fill=bad?'#ffe1db':'#dff3ce',stroke=bad?'#a43d32':'#277761';zones+='<rect x=\"'+zoneX[i]+'\" y=\"65\" width=\"180\" height=\"115\" rx=\"16\" fill=\"'+fill+'\" stroke=\"'+stroke+'\" stroke-width=\"4\"/><text x=\"'+(zoneX[i]+90)+'\" y=\"103\" text-anchor=\"middle\" fill=\"#183a35\" font-size=\"19\" font-weight=\"700\">'+names[i]+'</text><text x=\"'+(zoneX[i]+90)+'\" y=\"137\" text-anchor=\"middle\" fill=\"#183a35\">existing '+c.zones[i]+' slots</text><text x=\"'+(zoneX[i]+90)+'\" y=\"163\" text-anchor=\"middle\" fill=\"#183a35\">'+(bad?'impaired':'ready')+'</text>'}const arrow=kind==='coupled'?'<path d=\"M380 250 L380 185\" stroke=\"#a43d32\" stroke-width=\"5\" stroke-dasharray=\"9 7\"/><text x=\"395\" y=\"220\" fill=\"#a43d32\" font-weight=\"700\">launch 40 · blocked</text>':'';const demandW=Math.min(620,c.demand/105*620),servedW=c.served/105*620;return '<svg viewBox=\"0 0 760 410\" role=\"img\" aria-label=\"Existing capacity by Availability Zone and served demand\"><text x=\"55\" y=\"35\" fill=\"#183a35\" font-size=\"18\" font-weight=\"700\">What already exists when the failure begins?</text>'+zones+'<rect x=\"260\" y=\"265\" width=\"240\" height=\"58\" rx=\"12\" fill=\"'+(c.cp==='available'?'#dff3ce':'#ffe1db')+'\" stroke=\"#557f7b\" stroke-width=\"3\"/><text x=\"380\" y=\"300\" text-anchor=\"middle\" fill=\"#183a35\" font-weight=\"700\">capacity control plane · '+c.cp+'</text>'+arrow+'<rect x=\"70\" y=\"350\" width=\"620\" height=\"32\" rx=\"8\" fill=\"#fff\" stroke=\"#557f7b\" stroke-width=\"2\"/><rect x=\"70\" y=\"350\" width=\"'+demandW+'\" height=\"32\" rx=\"8\" fill=\"#ffd084\"/><rect x=\"70\" y=\"350\" width=\"'+servedW+'\" height=\"32\" rx=\"8\" fill=\"#79d18d\" opacity=\".85\"/><text x=\"70\" y=\"404\" fill=\"#183a35\">green served '+c.served+' · demand '+c.demand+' · short '+c.short+'</text></svg>'}function paintStable(){const c=stableCases[stableCase.value];stableWorld.innerHTML='<div class=stable-metrics><div class=stable-metric>served demand<strong>'+c.served+' / '+c.demand+'</strong></div><div class=stable-metric>shortfall<strong>'+c.short+' slots</strong></div><div class=stable-metric>recovery control-plane actions<strong>'+c.actions+'</strong></div></div><div class=stable-viz>'+stableSvg(c,stableCase.value)+'</div><p class=stable-note>Prediction check: after losing A, can the platform meet demand using only resources that already exist?</p><p class=stable-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}stableCase.onchange=paintStable;paintStable();",
+    "questions": [
+      [
+        "Zone A fails in the 40/20/20 layout while the capacity control plane is unavailable. What can the existing B and C capacity serve?",
+        [
+          "40 of 80 demand, leaving a shortfall of 40",
+          "All 80 because Auto Scaling is configured",
+          "Zero because every data-plane action stops"
+        ],
+        0,
+        "B and C already contain 20 slots each. Automation that launches 40 more still depends on the unavailable control plane."
+      ],
+      [
+        "Why does the 40/40/40 layout improve this recovery path?",
+        [
+          "After losing one zone, 80 slots already exist and no capacity-creation action is required",
+          "It guarantees protection from every correlated failure",
+          "It removes the need to replicate data and configuration"
+        ],
+        0,
+        "The design prepares the named one-zone failure state in advance. Other dependencies and failure classes still need separate treatment."
+      ],
+      [
+        "Demand rises to 105 after one zone fails in the statically stable layout. What is the correct conclusion?",
+        [
+          "The design is bounded at 80 remaining slots, so 25 must be shed, delayed, or covered by a stronger design",
+          "Static stability automatically creates the missing 25",
+          "The recovery objective is met because the control plane was not called"
+        ],
+        0,
+        "Avoiding the control plane does not create infinite capacity. State the demand envelope and degradation rule alongside the recovery promise."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "demand=80; dynamic={'A':40,'B':20,'C':20}; normal={'existing_capacity':sum(dynamic.values()),'served':min(demand,sum(dynamic.values())),'shortfall':max(0,demand-sum(dynamic.values())),'control_plane_actions':0}",
+          "note": "The cheap 40/20/20 layout has exactly 80 existing slots and serves normal demand."
+        },
+        {
+          "code": "dynamic_after_failure={'A':0,'B':20,'C':20}; control_plane='unavailable'; coupled={'existing_capacity':sum(dynamic_after_failure.values()),'needed_launch':40,'served':sum(dynamic_after_failure.values()),'shortfall':demand-sum(dynamic_after_failure.values()),'control_plane_actions_blocked':1}",
+          "note": "After A fails, only 40 slots remain; the planned launch of 40 is blocked with the control plane."
+        },
+        {
+          "code": "preprovisioned={'A':40,'B':40,'C':40}; static_after_failure={'A':0,'B':40,'C':40}; static_recovery={'standing_capacity':sum(preprovisioned.values()),'remaining_capacity':sum(static_after_failure.values()),'served':min(demand,sum(static_after_failure.values())),'shortfall':max(0,demand-sum(static_after_failure.values())),'control_plane_actions':0,'standing_overhead_pct':50}",
+          "note": "Pre-provisioning raises standing capacity to 120; after one-zone loss, 80 existing slots serve all normal demand."
+        },
+        {
+          "code": "surge_demand=105; bounded={'served':min(surge_demand,static_recovery['remaining_capacity']),'shortfall':max(0,surge_demand-static_recovery['remaining_capacity']),'action':'shed_or_delay_tier_2'}; decision={'normal':normal,'coupled':coupled,'static_recovery':static_recovery,'surge_boundary':bounded,'rule':'prepare the failure state before failure'}",
+          "note": "A 105-slot surge exceeds the stated bound by 25, so the design needs explicit degradation or more standing capacity."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "normal": {
+            "existing_capacity": 80,
+            "served": 80,
+            "shortfall": 0,
+            "control_plane_actions": 0
+          },
+          "coupled": {
+            "existing_capacity": 40,
+            "needed_launch": 40,
+            "served": 40,
+            "shortfall": 40,
+            "control_plane_actions_blocked": 1
+          },
+          "static_recovery": {
+            "standing_capacity": 120,
+            "remaining_capacity": 80,
+            "served": 80,
+            "shortfall": 0,
+            "control_plane_actions": 0,
+            "standing_overhead_pct": 50
+          },
+          "surge_boundary": {
+            "served": 80,
+            "shortfall": 25,
+            "action": "shed_or_delay_tier_2"
+          },
+          "rule": "prepare the failure state before failure"
+        }
+      },
+      "limit": "This executed Python trace performs deterministic slot arithmetic over one authored scenario. It proves the displayed values, not real AWS availability, failover success, or a universal capacity recommendation.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "demand": 80,
+            "dynamic": {
+              "A": 40,
+              "B": 20,
+              "C": 20
+            },
+            "normal": {
+              "existing_capacity": 80,
+              "served": 80,
+              "shortfall": 0,
+              "control_plane_actions": 0
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "demand": 80,
+            "dynamic": {
+              "A": 40,
+              "B": 20,
+              "C": 20
+            },
+            "normal": {
+              "existing_capacity": 80,
+              "served": 80,
+              "shortfall": 0,
+              "control_plane_actions": 0
+            },
+            "dynamic_after_failure": {
+              "A": 0,
+              "B": 20,
+              "C": 20
+            },
+            "control_plane": "unavailable",
+            "coupled": {
+              "existing_capacity": 40,
+              "needed_launch": 40,
+              "served": 40,
+              "shortfall": 40,
+              "control_plane_actions_blocked": 1
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "demand": 80,
+            "dynamic": {
+              "A": 40,
+              "B": 20,
+              "C": 20
+            },
+            "normal": {
+              "existing_capacity": 80,
+              "served": 80,
+              "shortfall": 0,
+              "control_plane_actions": 0
+            },
+            "dynamic_after_failure": {
+              "A": 0,
+              "B": 20,
+              "C": 20
+            },
+            "control_plane": "unavailable",
+            "coupled": {
+              "existing_capacity": 40,
+              "needed_launch": 40,
+              "served": 40,
+              "shortfall": 40,
+              "control_plane_actions_blocked": 1
+            },
+            "preprovisioned": {
+              "A": 40,
+              "B": 40,
+              "C": 40
+            },
+            "static_after_failure": {
+              "A": 0,
+              "B": 40,
+              "C": 40
+            },
+            "static_recovery": {
+              "standing_capacity": 120,
+              "remaining_capacity": 80,
+              "served": 80,
+              "shortfall": 0,
+              "control_plane_actions": 0,
+              "standing_overhead_pct": 50
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "demand": 80,
+            "dynamic": {
+              "A": 40,
+              "B": 20,
+              "C": 20
+            },
+            "normal": {
+              "existing_capacity": 80,
+              "served": 80,
+              "shortfall": 0,
+              "control_plane_actions": 0
+            },
+            "dynamic_after_failure": {
+              "A": 0,
+              "B": 20,
+              "C": 20
+            },
+            "control_plane": "unavailable",
+            "coupled": {
+              "existing_capacity": 40,
+              "needed_launch": 40,
+              "served": 40,
+              "shortfall": 40,
+              "control_plane_actions_blocked": 1
+            },
+            "preprovisioned": {
+              "A": 40,
+              "B": 40,
+              "C": 40
+            },
+            "static_after_failure": {
+              "A": 0,
+              "B": 40,
+              "C": 40
+            },
+            "static_recovery": {
+              "standing_capacity": 120,
+              "remaining_capacity": 80,
+              "served": 80,
+              "shortfall": 0,
+              "control_plane_actions": 0,
+              "standing_overhead_pct": 50
+            },
+            "surge_demand": 105,
+            "bounded": {
+              "served": 80,
+              "shortfall": 25,
+              "action": "shed_or_delay_tier_2"
+            },
+            "decision": {
+              "normal": {
+                "existing_capacity": 80,
+                "served": 80,
+                "shortfall": 0,
+                "control_plane_actions": 0
+              },
+              "coupled": {
+                "existing_capacity": 40,
+                "needed_launch": 40,
+                "served": 40,
+                "shortfall": 40,
+                "control_plane_actions_blocked": 1
+              },
+              "static_recovery": {
+                "standing_capacity": 120,
+                "remaining_capacity": 80,
+                "served": 80,
+                "shortfall": 0,
+                "control_plane_actions": 0,
+                "standing_overhead_pct": 50
+              },
+              "surge_boundary": {
+                "served": 80,
+                "shortfall": 25,
+                "action": "shed_or_delay_tier_2"
+              },
+              "rule": "prepare the failure state before failure"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Amazon Builders' Library: Static stability using Availability Zones",
+        "https://builder.aws.com/content/3K9SiqiJ369TGkkGzqPM95BuYWI/static-stability-using-availability-zones",
+        "AWS primary engineering article published December 5, 2019 and checked December 19, 2026. It defines static stability and explains pre-provisioning for zonal impairment."
+      ],
+      [
+        "AWS Well-Architected REL11-BP04: Rely on the data plane and not the control plane during recovery",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel_withstand_component_failures_avoid_control_plane.html",
+        "Current AWS primary guidance checked December 19, 2026. It identifies control-plane recovery anti-patterns and recommends pre-scaled resources or data-plane switches."
+      ],
+      [
+        "AWS Fault Isolation Boundaries: Static stability",
+        "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/static-stability.html",
+        "Current AWS primary whitepaper guidance checked December 19, 2026. It covers independent startup, pre-provisioning, retained state, and bounded asynchronous interaction."
+      ],
+      [
+        "AWS Well-Architected REL13-BP02: Use defined recovery strategies",
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+        "Current AWS primary guidance checked December 19, 2026. It links standing recovery state and pre-reserved capacity to RTO, RPO, cost, and tested failover/failback plans."
+      ]
+    ],
+    "visual_explanation": "The visual keeps the same 105-slot scale across all four states. The first view shows 80 existing slots serving 80 demand. The failure view removes A's 40 slots and draws the blocked control-plane launch, leaving only 40 served. The static view starts with larger B and C boxes, so their 80 slots already exist when A fails. The final view keeps that same 80 capacity but extends demand to 105, exposing the 25-slot bound instead of implying unlimited resilience.",
+    "written_questions": [
+      "Take one recovery runbook and label every action as data plane or control plane. Which control-plane action is most likely to break the promised RTO, and what could exist before the incident instead?",
+      "Define a recovery capacity envelope for one tier-1 data workload: failure assumed, normal demand, surge demand, standing capacity, work to shed, and the business reason the added cost is justified."
+    ],
+    "source_checked_on": "2026-12-19"
+  }
+]
