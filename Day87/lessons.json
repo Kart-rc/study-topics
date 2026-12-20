@@ -1,0 +1,324 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Ninety-nine percent migrated is still two platforms—decommission to realize value",
+    "goal": "Treat source-platform retirement as a migration deliverable, using explicit acceptance, fallback, dependency, retention, and ownership evidence before shutdown.",
+    "tag": "Distinguished Engineer · migration strategy · decommissioning",
+    "concept": "<p>Moving out of a house is not finished when 99 boxes reach the new address. If one essential appliance, one insurance policy, and the old utility account remain, you still operate two homes. Platform migrations have the same last-mile trap.</p><p>A team may move almost every workflow and still pay the old platform's fixed cost, patch it, monitor it, keep staff on call, and preserve two recovery procedures. Traffic moved is a useful progress measure; it is not the closure condition. A migration realizes value only when the old operating path can be safely removed.</p><p>Decommissioning needs evidence. The new workload must meet its approved reliability, performance, security, and operational requirements. The fallback period must end deliberately. Active consumers and shared dependencies must be zero or explicitly retained. Historical data must meet retention obligations. Monitoring, schedules, DNS, certificates, backups, licenses, asset records, and support ownership must be updated so the old system cannot quietly relaunch or remain as shadow infrastructure.</p><p><strong>Foundation.</strong> Martin Fowler's Strangler Fig describes gradual replacement rather than a risky wholesale rewrite. AWS guidance covers incremental database migration and controlled application retirement. <strong>New development.</strong> Microsoft updated its Cloud Adoption Framework migration-evaluation and decommissioning guidance on December 1, 2026, making acceptance, fallback expiry, remaining dependencies, preservation, reclamation, documentation, and owner approval explicit closure criteria. <strong>Architecture claim.</strong> A Distinguished Engineer should publish a migration scorecard with two separate measures: traffic moved and old-path liabilities removed. This is a decision model, not a claim that every source resource should be deleted immediately.</p>",
+    "example": "<p>A synthetic orchestration migration moves 100 workflows from a legacy scheduler to a new platform. The legacy platform costs $60k per month whenever it remains alive, plus $0.4k per active workflow. The new platform costs $25k fixed plus $0.25k per migrated workflow.</p><p>At baseline, all 100 workflows run on the legacy platform for <strong>$100k/month</strong>. With 80 migrated and 20 remaining, the organization operates both platforms for $113k/month. At 99 migrated, one hidden consumer keeps the source alive: old cost is $60.4k, new cost is $49.75k, and total cost is still <strong>$110.15k</strong>. The dashboard says 99% complete while the operating model still says two platforms.</p><p>After the final dependency is removed, the agreed fallback window ends, required data is archived, acceptance evidence passes, and the owner approves closure, the legacy fixed cost disappears. The new platform costs $50k/month. The example does not say “delete at 99%”; it shows why the final closure criteria deserve first-class engineering work.</p>",
+    "use_case": {
+      "when": "Use this model when a Step Functions-to-Airflow, scheduler, database, catalog, or streaming-platform migration reports high adoption but old infrastructure, on-call work, licenses, and support paths remain.",
+      "example": "For 5,000 workflows, track remaining schedules, inbound callers, downstream reads, fallback eligibility, retained history, runbook ownership, alarms, credentials, and cost commitments. A single monthly workflow can keep the old scheduler operational even when the traffic chart rounds to 100%. ",
+      "decision": "Define closure criteria before the first wave. Separate workload acceptance from source retirement. Give every residual dependency an owner and deadline; use controlled shutdown or deny-new-work periods to expose hidden consumers. Archive what policy requires, then remove schedules and operational integrations so the old path cannot restart."
+    },
+    "practice": "Move from the legacy baseline through an 80% wave and a 99% straggler state, then apply the closure gates. Predict monthly cost and the number of operating paths before revealing each view.",
+    "boundary": "This is an original local JavaScript teaching world driven by the same fixed costs and workflow counts as the executed Python replay. It does not query AWS billing, Azure, schedulers, CMDBs, dependency graphs, or production traffic. The cost functions are authored and omit migration labor, data-transfer charges, contracts, taxes, shared allocation, and temporary discounts. Zero observed traffic does not prove zero dependency. Decommissioning can be unsafe when fallback, legal hold, retention, audit, recovery, downstream, or shared-infrastructure obligations remain. The model shows economic pressure for closure, not permission to delete resources.",
+    "sim": "<style>\n.world{background:#f1f7f4;color:#173934;border-radius:14px;padding:16px;margin:14px 0;overflow:hidden}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;align-items:center}.node{border:2px solid #73988b;border-radius:12px;padding:12px;background:#fbfdfb;overflow-wrap:anywhere}.ok{background:#dff3ce;border-color:#277761}.fail{background:#ffe1db;border-color:#a43d32}.wait{background:#fff0b7;border-color:#bb7917}.arrow{text-align:center;font-weight:850;font-size:1.1rem}.schema{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.column{border:2px solid #73988b;border-radius:10px;padding:10px;background:#fbfdfb}.column.new{background:#fff0b7}.column.rescued{background:#ffe1db}.failure-stack{display:grid;grid-template-columns:1fr;gap:10px}.failure{border:2px solid #73988b;border-radius:12px;padding:12px}.failure.primary{background:#ffe1db}.failure.suppressed{background:#fff0b7;margin-left:30px}.adr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tool-path{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;align-items:center}.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cat{border:3px solid #73988b;border-radius:50%;min-height:150px;padding:25px;text-align:center}.cat.squeezed{transform:scaleX(.7);background:#dff3ce}.step-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.http-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}label{display:block;margin:9px 0}select,input{font:inherit;padding:7px;max-width:100%}table{width:100%;border-collapse:collapse}th,td{border:1px solid #b6c7bf;padding:8px;text-align:left;overflow-wrap:anywhere}pre{max-width:100%;overflow-x:auto}pre code span{display:block;padding:4px}@media(max-width:680px){.tool-path,.cat-grid{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}table{display:block;overflow-x:auto}}\n</style><style>.retire-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.retire-metric{background:#102d31;border:2px solid #557f7b;border-radius:10px;padding:10px}.retire-metric strong{display:block;color:#d6f4b5;font-size:1.12rem}.retire-viz{background:#edf4ee;border-radius:12px;padding:8px;margin:14px 0}.retire-viz svg{display:block;width:100%;height:auto;min-height:330px}.retire-card{padding:13px;background:#24484c;border-left:5px solid #d6f4b5}.retire-note{color:#ffd2aa}@media(max-width:760px){.retire-metrics{grid-template-columns:1fr}.retire-viz svg{min-height:280px}}</style><div id=\"world\"><label>migration state <select id=\"retireCase\"><option value=\"baseline\">1 · legacy baseline</option><option value=\"wave\">2 · 80 workflows migrated</option><option value=\"straggler\">3 · 99 migrated, one dependency remains</option><option value=\"closed\">4 · closure gates met, source retired</option></select></label><div id=\"retireWorld\" class=\"world\"></div></div>",
+    "js": "const retireCases={baseline:{legacy:100,modern:0,oldCost:100,newCost:0,total:100,paths:1,gates:'not started',decision:'ONE LEGACY PATH',detail:'All 100 workflows run on the source platform.'},wave:{legacy:20,modern:80,oldCost:68,newCost:45,total:113,paths:2,gates:'20 dependencies',decision:'MIGRATION TAX IS VISIBLE',detail:'Both fixed platforms operate while 20 workflows still depend on the source.'},straggler:{legacy:1,modern:99,oldCost:60.4,newCost:49.75,total:110.15,paths:2,gates:'1 dependency',decision:'99% IS NOT CLOSED',detail:'One active dependency preserves the legacy fixed cost and operating path.'},closed:{legacy:0,modern:100,oldCost:0,newCost:50,total:50,paths:1,gates:'all passed',decision:'VALUE IS REALIZED AFTER SAFE RETIREMENT',detail:'Acceptance, fallback, dependency, retention, documentation, and owner gates permit controlled shutdown.'}};function retireSvg(c,kind){const scale=4.8,oldW=c.oldCost*scale,newW=c.newCost*scale,legacyFill=c.legacy?'#ffe1db':'#e4e9e6',gateText=kind==='closed'?'acceptance ✓   fallback ✓   dependencies 0   archive ✓   owner ✓':'closure blocker: '+c.gates;return '<svg viewBox=\"0 0 760 410\" role=\"img\" aria-label=\"Workflow routing and monthly platform cost during migration\"><text x=\"380\" y=\"30\" text-anchor=\"middle\" fill=\"#183a35\" font-size=\"18\" font-weight=\"700\">100 workflows · where do they run?</text><rect x=\"55\" y=\"65\" width=\"255\" height=\"120\" rx=\"16\" fill=\"'+legacyFill+'\" stroke=\"#a43d32\" stroke-width=\"4\"/><text x=\"182\" y=\"105\" text-anchor=\"middle\" fill=\"#183a35\" font-size=\"20\" font-weight=\"700\">legacy platform</text><text x=\"182\" y=\"140\" text-anchor=\"middle\" fill=\"#183a35\">'+c.legacy+' workflows</text><text x=\"182\" y=\"168\" text-anchor=\"middle\" fill=\"#183a35\">$'+c.oldCost+'k / month</text><path d=\"M310 125 L450 125\" stroke=\"#557f7b\" stroke-width=\"5\" marker-end=\"url(#arr)\"/><text x=\"380\" y=\"110\" text-anchor=\"middle\" fill=\"#183a35\">migrate</text><rect x=\"450\" y=\"65\" width=\"255\" height=\"120\" rx=\"16\" fill=\"#dff3ce\" stroke=\"#277761\" stroke-width=\"4\"/><text x=\"577\" y=\"105\" text-anchor=\"middle\" fill=\"#183a35\" font-size=\"20\" font-weight=\"700\">new platform</text><text x=\"577\" y=\"140\" text-anchor=\"middle\" fill=\"#183a35\">'+c.modern+' workflows</text><text x=\"577\" y=\"168\" text-anchor=\"middle\" fill=\"#183a35\">$'+c.newCost+'k / month</text><defs><marker id=\"arr\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"3\" orient=\"auto\"><path d=\"M0,0 L0,6 L7,3 z\" fill=\"#557f7b\"/></marker></defs><text x=\"70\" y=\"235\" fill=\"#183a35\" font-weight=\"700\">same cost scale · $0–$125k</text><rect x=\"70\" y=\"255\" width=\"600\" height=\"52\" rx=\"10\" fill=\"#fff\" stroke=\"#557f7b\" stroke-width=\"2\"/><rect x=\"70\" y=\"255\" width=\"'+oldW+'\" height=\"52\" rx=\"8\" fill=\"#ff9e8f\"/><rect x=\"'+(70+oldW)+'\" y=\"255\" width=\"'+newW+'\" height=\"52\" rx=\"8\" fill=\"#79d18d\"/><text x=\"70\" y=\"330\" fill=\"#183a35\">red legacy + green new = $'+c.total+'k / month</text><rect x=\"70\" y=\"350\" width=\"600\" height=\"42\" rx=\"9\" fill=\"#ffd084\"/><text x=\"380\" y=\"376\" text-anchor=\"middle\" fill=\"#183a35\" font-size=\"14\">'+gateText+'</text></svg>'}function paintRetire(){const c=retireCases[retireCase.value];retireWorld.innerHTML='<div class=retire-metrics><div class=retire-metric>traffic migrated<strong>'+c.modern+'%</strong></div><div class=retire-metric>monthly platform cost<strong>$'+c.total+'k</strong></div><div class=retire-metric>operating paths<strong>'+c.paths+'</strong></div></div><div class=retire-viz>'+retireSvg(c,retireCase.value)+'</div><p class=retire-note>Prediction check: when does the legacy fixed cost actually disappear?</p><p class=retire-card><strong>'+c.decision+'</strong><br>'+c.detail+'</p>'}retireCase.onchange=paintRetire;paintRetire();",
+    "questions": [
+      [
+        "Ninety-nine workflows have migrated, but one active consumer still needs the legacy platform. What is the modeled monthly cost?",
+        [
+          "$110.15k because both fixed platforms remain",
+          "$50k because the migration dashboard rounds to 100%",
+          "$60.4k because the new platform is free during migration"
+        ],
+        0,
+        "The one remaining dependency keeps $60.4k of legacy cost while the new platform costs $49.75k."
+      ],
+      [
+        "Why is traffic moved insufficient as the migration closure measure?",
+        [
+          "It does not prove fallback expiry, zero dependencies, retained data, operational handover, or source retirement",
+          "Traffic percentages cannot be measured",
+          "Only database row counts can close a migration"
+        ],
+        0,
+        "Adoption and decommission readiness answer different questions. Both need evidence and ownership."
+      ],
+      [
+        "When is removing the source platform unsafe even after traffic appears to be zero?",
+        [
+          "When retention, recovery, legal hold, hidden dependency, shared service, or approved fallback obligations remain",
+          "Whenever the new platform has lower cost",
+          "Only when the migration used incremental waves"
+        ],
+        0,
+        "Observed traffic is one signal. Closure must also satisfy obligations that may not produce current requests."
+      ]
+    ],
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "legacy_fixed_k=60; legacy_per_workflow_k=0.4; new_fixed_k=25; new_per_workflow_k=0.25; baseline={'migrated':0,'remaining':100,'legacy_cost_k':100.0,'new_cost_k':0,'total_cost_k':100.0,'operating_paths':1}",
+          "note": "The legacy-only baseline runs 100 workflows for $100k per month through one operating path."
+        },
+        {
+          "code": "migrated=80; remaining=20; wave={'migrated':migrated,'remaining':remaining,'legacy_cost_k':round(legacy_fixed_k+legacy_per_workflow_k*remaining,2),'new_cost_k':round(new_fixed_k+new_per_workflow_k*migrated,2)}; wave['total_cost_k']=round(wave['legacy_cost_k']+wave['new_cost_k'],2); wave['operating_paths']=2",
+          "note": "At 80% migrated, two fixed platforms raise monthly cost to $113k."
+        },
+        {
+          "code": "migrated=99; remaining=1; straggler={'migrated':migrated,'remaining':remaining,'legacy_cost_k':round(legacy_fixed_k+legacy_per_workflow_k*remaining,2),'new_cost_k':round(new_fixed_k+new_per_workflow_k*migrated,2),'blocker':'one active dependency'}; straggler['total_cost_k']=round(straggler['legacy_cost_k']+straggler['new_cost_k'],2); straggler['operating_paths']=2",
+          "note": "At 99%, the final dependency still preserves two paths and $110.15k of monthly cost."
+        },
+        {
+          "code": "closure={'acceptance_passed':True,'fallback_expired':True,'active_dependencies':0,'required_history_archived':True,'owner_approved':True}; closed={'migrated':100,'remaining':0,'legacy_cost_k':0,'new_cost_k':round(new_fixed_k+new_per_workflow_k*100,2),'total_cost_k':50.0,'operating_paths':1}; decision={'baseline':baseline,'wave':wave,'straggler':straggler,'closure_evidence':closure,'closed':closed,'rule':'migration value requires safe source retirement'}",
+          "note": "After every closure gate passes, controlled retirement removes the legacy fixed cost and returns to one operating path."
+        }
+      ],
+      "expect": {
+        "decision": {
+          "baseline": {
+            "migrated": 0,
+            "remaining": 100,
+            "legacy_cost_k": 100.0,
+            "new_cost_k": 0,
+            "total_cost_k": 100.0,
+            "operating_paths": 1
+          },
+          "wave": {
+            "migrated": 80,
+            "remaining": 20,
+            "legacy_cost_k": 68.0,
+            "new_cost_k": 45.0,
+            "total_cost_k": 113.0,
+            "operating_paths": 2
+          },
+          "straggler": {
+            "migrated": 99,
+            "remaining": 1,
+            "legacy_cost_k": 60.4,
+            "new_cost_k": 49.75,
+            "blocker": "one active dependency",
+            "total_cost_k": 110.15,
+            "operating_paths": 2
+          },
+          "closure_evidence": {
+            "acceptance_passed": true,
+            "fallback_expired": true,
+            "active_dependencies": 0,
+            "required_history_archived": true,
+            "owner_approved": true
+          },
+          "closed": {
+            "migrated": 100,
+            "remaining": 0,
+            "legacy_cost_k": 0,
+            "new_cost_k": 50.0,
+            "total_cost_k": 50.0,
+            "operating_paths": 1
+          },
+          "rule": "migration value requires safe source retirement"
+        }
+      },
+      "limit": "This executed Python trace performs deterministic cost arithmetic over one authored migration. It proves the displayed values, not real migration completeness, dependency discovery, savings, or permission to decommission.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "legacy_fixed_k": 60,
+            "legacy_per_workflow_k": 0.4,
+            "new_fixed_k": 25,
+            "new_per_workflow_k": 0.25,
+            "baseline": {
+              "migrated": 0,
+              "remaining": 100,
+              "legacy_cost_k": 100.0,
+              "new_cost_k": 0,
+              "total_cost_k": 100.0,
+              "operating_paths": 1
+            }
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "legacy_fixed_k": 60,
+            "legacy_per_workflow_k": 0.4,
+            "new_fixed_k": 25,
+            "new_per_workflow_k": 0.25,
+            "baseline": {
+              "migrated": 0,
+              "remaining": 100,
+              "legacy_cost_k": 100.0,
+              "new_cost_k": 0,
+              "total_cost_k": 100.0,
+              "operating_paths": 1
+            },
+            "migrated": 80,
+            "remaining": 20,
+            "wave": {
+              "migrated": 80,
+              "remaining": 20,
+              "legacy_cost_k": 68.0,
+              "new_cost_k": 45.0,
+              "total_cost_k": 113.0,
+              "operating_paths": 2
+            }
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "legacy_fixed_k": 60,
+            "legacy_per_workflow_k": 0.4,
+            "new_fixed_k": 25,
+            "new_per_workflow_k": 0.25,
+            "baseline": {
+              "migrated": 0,
+              "remaining": 100,
+              "legacy_cost_k": 100.0,
+              "new_cost_k": 0,
+              "total_cost_k": 100.0,
+              "operating_paths": 1
+            },
+            "migrated": 99,
+            "remaining": 1,
+            "wave": {
+              "migrated": 80,
+              "remaining": 20,
+              "legacy_cost_k": 68.0,
+              "new_cost_k": 45.0,
+              "total_cost_k": 113.0,
+              "operating_paths": 2
+            },
+            "straggler": {
+              "migrated": 99,
+              "remaining": 1,
+              "legacy_cost_k": 60.4,
+              "new_cost_k": 49.75,
+              "blocker": "one active dependency",
+              "total_cost_k": 110.15,
+              "operating_paths": 2
+            }
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "legacy_fixed_k": 60,
+            "legacy_per_workflow_k": 0.4,
+            "new_fixed_k": 25,
+            "new_per_workflow_k": 0.25,
+            "baseline": {
+              "migrated": 0,
+              "remaining": 100,
+              "legacy_cost_k": 100.0,
+              "new_cost_k": 0,
+              "total_cost_k": 100.0,
+              "operating_paths": 1
+            },
+            "migrated": 99,
+            "remaining": 1,
+            "wave": {
+              "migrated": 80,
+              "remaining": 20,
+              "legacy_cost_k": 68.0,
+              "new_cost_k": 45.0,
+              "total_cost_k": 113.0,
+              "operating_paths": 2
+            },
+            "straggler": {
+              "migrated": 99,
+              "remaining": 1,
+              "legacy_cost_k": 60.4,
+              "new_cost_k": 49.75,
+              "blocker": "one active dependency",
+              "total_cost_k": 110.15,
+              "operating_paths": 2
+            },
+            "closure": {
+              "acceptance_passed": true,
+              "fallback_expired": true,
+              "active_dependencies": 0,
+              "required_history_archived": true,
+              "owner_approved": true
+            },
+            "closed": {
+              "migrated": 100,
+              "remaining": 0,
+              "legacy_cost_k": 0,
+              "new_cost_k": 50.0,
+              "total_cost_k": 50.0,
+              "operating_paths": 1
+            },
+            "decision": {
+              "baseline": {
+                "migrated": 0,
+                "remaining": 100,
+                "legacy_cost_k": 100.0,
+                "new_cost_k": 0,
+                "total_cost_k": 100.0,
+                "operating_paths": 1
+              },
+              "wave": {
+                "migrated": 80,
+                "remaining": 20,
+                "legacy_cost_k": 68.0,
+                "new_cost_k": 45.0,
+                "total_cost_k": 113.0,
+                "operating_paths": 2
+              },
+              "straggler": {
+                "migrated": 99,
+                "remaining": 1,
+                "legacy_cost_k": 60.4,
+                "new_cost_k": 49.75,
+                "blocker": "one active dependency",
+                "total_cost_k": 110.15,
+                "operating_paths": 2
+              },
+              "closure_evidence": {
+                "acceptance_passed": true,
+                "fallback_expired": true,
+                "active_dependencies": 0,
+                "required_history_archived": true,
+                "owner_approved": true
+              },
+              "closed": {
+                "migrated": 100,
+                "remaining": 0,
+                "legacy_cost_k": 0,
+                "new_cost_k": 50.0,
+                "total_cost_k": 50.0,
+                "operating_paths": 1
+              },
+              "rule": "migration value requires safe source retirement"
+            }
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Microsoft Cloud Adoption Framework: Migration evaluation and decommissioning",
+        "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/migration/evaluation-decommission",
+        "Microsoft primary guidance updated December 1, 2026 and checked December 20, 2026. It defines acceptance, fallback, dependency, preservation, reclamation, documentation, and approval criteria for source decommissioning."
+      ],
+      [
+        "AWS Prescriptive Guidance: Best practices for retiring applications before decommissioning infrastructure",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/migration-app-retirement-best-practices/best-practices.html",
+        "Current AWS primary guidance checked December 20, 2026. It covers dependency removal, controlled shutdown, schedules, operational tooling, assets, networks, databases, storage, and backups."
+      ],
+      [
+        "AWS Prescriptive Guidance: Migration strategy for relational databases",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-database-migration/introduction.html",
+        "Current AWS primary guidance checked December 20, 2026. Its incremental strategy moves independent consumers gradually and decommissions the legacy application after all consumers migrate."
+      ],
+      [
+        "Martin Fowler: Strangler Fig Application",
+        "https://martinfowler.com/bliki/StranglerFigApplication.html",
+        "Original pattern-author explanation checked December 20, 2026. It describes gradual replacement around clear outcomes rather than a wholesale rewrite."
+      ]
+    ],
+    "visual_explanation": "The visual keeps cost on one $0–$125k scale while the same 100 workflows move. At 80% and 99%, both red legacy and green new cost segments remain because two operating paths still exist. The 99% view makes the fixed legacy segment dominate its single remaining workflow. Only the closure view turns every evidence gate green, reduces paths from two to one, and removes the legacy fixed segment.",
+    "written_questions": [
+      "Create two migration measures for one platform change: traffic moved and old-path liabilities removed. List the exact liabilities that can remain after the traffic metric reaches 99%.",
+      "Write a decommission gate for one legacy scheduler. Include acceptance evidence, fallback expiry, dependency proof, retained history, operational-tool removal, owner approval, and a controlled way to detect hidden consumers."
+    ],
+    "source_checked_on": "2026-12-20"
+  }
+]
