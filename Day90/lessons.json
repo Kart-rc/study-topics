@@ -1,0 +1,193 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A green batch job is not an on-time delivery—measure at the consumer deadline",
+    "goal": "Set a reliability promise that counts missing outputs and separates late recovery from on-time delivery.",
+    "tag": "Distinguished Engineer · consumer reliability · batch delivery",
+    "concept": "<p>Three bakeries promise bread to a school kitchen before lunch. Two bakeries finish their orders; the third never opens. Every completed work ticket can be green while the kitchen is still a delivery short. Bread arriving after lunch fills the shelf, but it can't make lunch on time.</p><p>Apply that distinction to a batch platform. A job-success metric asks whether work that started finished. A consumer delivery indicator asks whether each promised output could actually be read and passed the agreed checks by its deadline. Write down the expected outputs independently of job telemetry. Otherwise an output that never launches can disappear from both the numerator and denominator.</p><p>For one reporting window, define the promise as an expected set of region/date slices, an explicit cutoff, and evidence at the consumer endpoint. Freeze eligibility before the cutoff. Compare each slice's first validated read with the cutoff. Record a miss when the cutoff passes without evidence; store the later repair timestamp separately. Change due dates only through the consumer agreement, not by silently reclassifying late slices. Keep per-job signals for diagnosis, not as a substitute for the consumer measure.</p><p><strong>Foundation.</strong> Google's 2018 <em>SRE Workbook</em> distinguishes end-to-end delivery from component health and treats freshness and correctness separately. This is a deeper installment of the Day1 SLO idea, focused on a fixed business cutoff and silent non-starts. <strong>Current guidance.</strong> AWS's Data Analytics Lens starts with stakeholder requirements, and Glue documents a column-age check. That check can help validate present data; by itself it does not enumerate missing deliveries. <strong>Research status.</strong> This lesson applies established practices to an original example; it is not a new research or product-release claim.</p>",
+    "example": "<p>A reporting desk needs validated settlement slices for North, South and West by minute 10 of a synthetic 20-minute watch window. A read of the correct region and business date through the reporting service is the finish line; a Spark write alone is not. North is visible at minute 6 and South at 8. On a normal day West is visible at 7: 3 of 3 promised slices are on time.</p><p>One day West never starts. The job dashboard records 2 successes for 2 starts, but the consumer receives only 2 of 3 on time. A retry at minute 14 means the desk can now read all three, but still missed West at minute 10. If an independent expected-slice check detects the gap early enough for a retry to publish by minute 9, all 3 of 3 are on time in that alternative run. A second retry won't add another expected slice.</p>",
+    "use_case": {
+      "when": "Use this when finance close, settlement, a regulatory extract, or a production feature refresh has a hard consumer cutoff and a job can be skipped, stale, incomplete, or unreadable.",
+      "example": "For Kafka → Spark on EKS → a governed serving table, have the consumer and producer agree the region/date manifest. At the serving endpoint, check the promised slice under the consumer's role and reconcile it with the agreed completeness evidence. Use Kafka offsets and Spark run IDs only to diagnose gaps.",
+      "decision": "Start with one critical report. Have the consumer owner sign off on the cutoff and fallback, the producer own the trigger and retries, and the platform monitor publish misses by expected slice. Review misses weekly with both owners. If no fixed business cutoff exists, measure freshness against a rolling age threshold instead."
+    },
+    "practice": "Move through the four scenarios. Before changing each view, predict the job-success count and the consumer delivery count. Compare minute 14 to minute 9. Which timestamp changed, and which historical decision must stay unchanged after a late repair?",
+    "boundary": "The lab is local JavaScript; it does not call AWS, Kafka, Spark or a warehouse. The same synthetic values are used in the separately executed Python replay. Every started run in the lab succeeds; missing West represents a non-start, not a failed start. One timestamp stands for a validated read. A real service must establish business calendar and time zone, handle DST, clock skew and retries, preserve historical measurement, and choose tests for semantic validity, partial delivery and consumer access. Lack of telemetry at the cutoff should be investigated separately from a confirmed missing result; never silently count it as good.",
+    "sim": "<style>\n.deadline-key{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:#17363b;font-size:.9rem}.deadline-chart{background:#f4f7f2;color:#183a35;padding:14px;border-radius:12px;margin:12px 0}.deadline-axis{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center}.deadline-axis span:first-child{text-align:left}.deadline-axis span:last-child{text-align:right}.deadline-track{position:relative;background:#dce5de;height:14px;border-radius:6px;margin:9px 0 16px}.deadline-cut{position:absolute;left:50%;top:-4px;bottom:-4px;border-left:2px dashed #563700}.deadline-dot{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;background:#0b654a;transform:translateX(-50%)}.deadline-dot.late{background:#ac341d}.deadline-row{overflow-wrap:anywhere}.deadline-row strong{margin-right:.4em}.lab select{max-width:100%;font:inherit}\n</style><div id=\"world\"><label>Replay a delivery scenario\n<select id=\"deliveryCase\"><option value=\"healthy\">1 · Normal delivery</option><option value=\"missing\">2 · West never starts</option><option value=\"late\">3 · West retry is late</option><option value=\"fixed\">4 · Detect the gap early</option></select></label>\n<div id=\"deliveryWorld\" aria-live=\"polite\"></div></div>",
+    "js": "const deliveryInputs={\"expected\": [\"North\", \"South\", \"West\"], \"cutoff\": 10, \"axis_end\": 20, \"base\": {\"North\": 6, \"South\": 8}, \"cases\": {\"healthy\": 7, \"missing\": null, \"late\": 14, \"fixed\": 9}};\nfunction paintDelivery(){\n const {expected,cutoff,axis_end,base,cases}=deliveryInputs;\n const visible={...base};\n const west=cases[deliveryCase.value];\n if(west!==null) visible.West=west;\n const onTime=expected.filter(region=>Object.hasOwn(visible,region)&&visible[region]<=cutoff);\n const rows=expected.map(region=>{\n   const minute=visible[region], seen=Object.hasOwn(visible,region);\n   const status=!seen?'missing at minute '+axis_end:minute<=cutoff?'on time at minute '+minute:'late at minute '+minute;\n   const point=seen?'<span class=\"deadline-dot '+(minute>cutoff?'late':'')+'\" style=\"left:'+100*minute/axis_end+'%\"></span>':'';\n   return '<div class=\"deadline-row\"><strong>'+region+'</strong>'+status+'<div class=\"deadline-track\" aria-hidden=\"true\"><span class=\"deadline-cut\"></span>'+point+'</div></div>';\n }).join('');\n const successes=Object.keys(visible).length;\n deliveryWorld.innerHTML='<p>Job successes: '+successes+'/'+successes+' started (all modeled starts succeed). <strong>On-time consumer deliveries: '+onTime.length+'/'+expected.length+' promised.</strong></p><div class=\"deadline-chart\"><div class=\"deadline-key\"><strong>First validated consumer read by region</strong><span>Dashed line = cutoff</span></div><div class=\"deadline-axis\"><span>0 min</span><span>'+cutoff+' min</span><span>'+axis_end+' min</span></div>'+rows+'</div>';\n}\ndeliveryCase.onchange=paintDelivery;\npaintDelivery();\n",
+    "questions": [
+      [
+        "West never starts and North/South both succeed before minute 10. What should the desk see?",
+        [
+          "2/2 on-time: only started jobs are eligible",
+          "2/3 on-time: West was still promised",
+          "3/3 on-time: no job failed"
+        ],
+        1,
+        "West was promised whether or not it launched. A started-job denominator and the absence of errors cannot establish consumer delivery."
+      ],
+      [
+        "West becomes readable at minute 14. How should a weekly review record that delivery?",
+        [
+          "As an on-time success because the table is now complete",
+          "Remove West because it required a retry",
+          "Keep the minute-10 miss and record the minute-14 repair separately"
+        ],
+        2,
+        "Current availability is useful, but it can't move the past deadline. Removing retries or turning late repairs into on-time results erases the business miss."
+      ],
+      [
+        "All slices were written by minute 9, but West contains yesterday's business date. What evidence would prevent a false pass?",
+        [
+          "A validated consumer read of the expected business date and region before cutoff",
+          "A newer object modification timestamp alone",
+          "One more check of the Spark success flag"
+        ],
+        0,
+        "The check must match the promised region/date and consumer surface. A file timestamp or successful Spark run can be new while the payload is stale."
+      ]
+    ],
+    "written_questions": [
+      "Pick one report with a hard deadline. Name the expected units, calendar and cutoff, evidence location, validation check, and owners. Explain which step warns before the deadline.",
+      "A cutoff probe loses connectivity for 15 minutes. How will you report the unknown interval without either claiming delivery or confusing a telemetry outage with proven data loss?"
+    ],
+    "visual_explanation": "Each region has the same minute-0-to-20 axis. The fixed dashed line is the consumer cutoff at minute 10. A dot marks the first validated read. A missing dot remains in the denominator; a dot past the line indicates recovery without on-time success.",
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "expected = (\"North\", \"South\", \"West\")\ncutoff = 10\nvisible = {\"North\": 6, \"South\": 8, \"West\": 7}\ndef on_time(visible):\n    return [r for r in expected if r in visible and visible[r] <= cutoff]\nready = on_time(visible)",
+          "note": "All three expected batches are readable before minute 10. The consumer has 3/3 on-time deliveries."
+        },
+        {
+          "code": "del visible[\"West\"]\nready = on_time(visible)",
+          "note": "West never started. Both started jobs succeeded, but only 2/3 promised deliveries were on time."
+        },
+        {
+          "code": "visible[\"West\"] = 14\nready = on_time(visible)",
+          "note": "A late retry makes West readable at minute 14. Availability recovers; the historical on-time count stays 2/3."
+        },
+        {
+          "code": "visible[\"West\"] = 9\nready = on_time(visible)",
+          "note": "In a separate replay of the day, early detection starts recovery in time. West arrives at minute 9 and the count becomes 3/3."
+        }
+      ],
+      "expect": {
+        "ready": [
+          "North",
+          "South",
+          "West"
+        ],
+        "visible": {
+          "North": 6,
+          "South": 8,
+          "West": 9
+        }
+      },
+      "limit": "Python evaluated four synthetic snapshots. This replay verifies simple time and membership comparisons, not any vendor scheduler, version visibility, timestamp quality, or completeness rule.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "expected": [
+              "North",
+              "South",
+              "West"
+            ],
+            "cutoff": 10,
+            "visible": {
+              "North": 6,
+              "South": 8,
+              "West": 7
+            },
+            "ready": [
+              "North",
+              "South",
+              "West"
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "expected": [
+              "North",
+              "South",
+              "West"
+            ],
+            "cutoff": 10,
+            "visible": {
+              "North": 6,
+              "South": 8
+            },
+            "ready": [
+              "North",
+              "South"
+            ]
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "expected": [
+              "North",
+              "South",
+              "West"
+            ],
+            "cutoff": 10,
+            "visible": {
+              "North": 6,
+              "South": 8,
+              "West": 14
+            },
+            "ready": [
+              "North",
+              "South"
+            ]
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "expected": [
+              "North",
+              "South",
+              "West"
+            ],
+            "cutoff": 10,
+            "visible": {
+              "North": 6,
+              "South": 8,
+              "West": 9
+            },
+            "ready": [
+              "North",
+              "South",
+              "West"
+            ]
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "sources": [
+      [
+        "Google, The Site Reliability Workbook: Data Processing Pipelines",
+        "https://sre.google/workbook/data-processing/",
+        "2018 first-party foundation: section on end-to-end measurement, freshness, and correctness"
+      ],
+      [
+        "AWS Well-Architected Data Analytics Lens: Performance efficiency",
+        "https://docs.aws.amazon.com/wellarchitected/latest/analytics-lens/performance-efficiency.html",
+        "Living AWS guidance; no page publication date shown. Stakeholder requirements precede compute choices"
+      ],
+      [
+        "AWS Glue: DataFreshness rule",
+        "https://docs.aws.amazon.com/glue/latest/dg/dqdl-rule-types-DataFreshness.html",
+        "Living AWS reference; no page publication date shown. Documents a date-column age check, not detection of unobserved delivery units"
+      ]
+    ],
+    "source_checked_on": "2026-12-23"
+  }
+]

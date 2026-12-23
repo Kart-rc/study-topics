@@ -21,7 +21,7 @@
     30
   ],
   "automation_id": "6ab1c43862cc8191b0de8c1b7155a753",
-  "last_generated_day": 89,
+  "last_generated_day": 90,
   "days": [
     {
       "number": 1,
@@ -1813,6 +1813,22 @@
         "distinguished-engineer"
       ],
       "validation": "Four policy states, recorded replay, scoring, save/export hooks, links, 429 walkthroughs, and 15 bundle-policy tests passed locally. Native Chromium could not launch because both the Playwright executable and system Chromium target are absent, so layout/download behavior remains unverified. Certification files unchanged; mastery not assessed. See Day89/VALIDATION.md."
+    },
+    {
+      "number": 90,
+      "folder": "Day90",
+      "date": "2026-12-23",
+      "generation_key": "2026-12-23",
+      "status": "generated",
+      "completion": "not_assessed",
+      "review_keys": [
+        "Day39/distinguished-engineer+14",
+        "Day46/distinguished-engineer+7"
+      ],
+      "lesson_slugs": [
+        "distinguished-engineer"
+      ],
+      "validation": "See Day90/VALIDATION.md. Personal mastery not assessed."
     }
   ],
   "submitted_assessments": [],
