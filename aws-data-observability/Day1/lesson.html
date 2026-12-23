@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Day 1 · WAP Circuit Breakers on AWS S3 + Apache Iceberg</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #121c2e;
+      --card: #172338;
+      --border: #2a3a57;
+      --text: #e6edf7;
+      --muted: #98abc8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --code-bg: #0a101c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 8px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #1d314f;
+      color: #93c5fd;
+      border: 1px solid #2e4a73;
+    }
+    h1 { font-size: 1.8rem; line-height: 1.25; margin: 8px 0 10px; }
+    h2 {
+      font-size: 1.25rem;
+      margin: 28px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 { font-size: 1.05rem; margin: 18px 0 8px; color: #bae6fd; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+    .incident {
+      border-left: 4px solid var(--bad);
+      background: #1f1926;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    select, button, textarea {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 11px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: #1d4ed8;
+      border-color: #2563eb;
+      color: #fff;
+    }
+    button.secondary {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    button:hover { opacity: 0.92; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric .val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .val.ok { color: var(--ok); }
+    .val.warn { color: var(--warn); }
+    .val.bad { color: var(--bad); }
+    .svg-wrap {
+      background: #0e1726;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .svg-wrap svg { display: block; width: 100%; height: auto; min-width: 520px; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .step-line { padding: 3px 6px; border-radius: 4px; display: block; }
+    .step-line.active { background: #1e3a5f; color: #f8fafc; }
+    .rule-pill {
+      display: inline-block;
+      margin: 4px 6px 0 0;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, monospace;
+      background: #3a1c25;
+      color: #fca5a5;
+      border: 1px solid #7f1d1d;
+    }
+    .rule-pill.pass {
+      background: #143326;
+      color: #86efac;
+      border-color: #166534;
+    }
+    .quiz-q {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+    .quiz-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-weight: 400;
+      color: var(--text);
+      flex-direction: row;
+    }
+    .quiz-opt:hover { background: #1c2b44; }
+    .feedback { margin-top: 8px; font-size: 0.9rem; padding: 8px 10px; border-radius: 8px; display: none; }
+    .feedback.ok { display: block; background: #143326; color: #bbf7d0; border: 1px solid #166534; }
+    .feedback.bad { display: block; background: #3a1c25; color: #fecaca; border: 1px solid #7f1d1d; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    @media (max-width: 600px) {
+      h1 { font-size: 1.45rem; }
+      main { padding: 14px 12px 48px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a href="../index.html">← AWS &amp; Data Observability Hub</a>
+    <span>Day 1 · 2026-12-23 · ~20 min</span>
+    <a href="./lesson.md">Read Markdown</a>
+  </div>
+
+  <div class="badges">
+    <span class="badge">Data Observability</span>
+    <span class="badge">AWS S3 + Apache Iceberg</span>
+    <span class="badge">Glue Data Quality</span>
+    <span class="badge">CI/CD Blue-Green Mental Model</span>
+  </div>
+
+  <h1>Write-Audit-Publish (WAP) Circuit Breakers on AWS S3 + Apache Iceberg</h1>
+  <p class="muted">Stop silent data corruption before Athena, Redshift, and ML Feature Stores ever read a single bad row.</p>
+
+  <section class="card incident">
+    <h3>1. Incident Hook (2 min): Everything Was Green, Yet Revenue Was 100× Wrong</h3>
+    <p>At 9:05 AM, Finance opens the Amazon Athena / Redshift executive revenue board: daily revenue jumped from <strong>$489,000</strong> to <strong>$48.9 million</strong>. Airflow is green, EMR on EKS exited <code>0</code>, and CloudWatch shows zero errors.</p>
+    <p>An upstream checkout service deployed a refactor sending <code>amount</code> in <strong>cents instead of dollars</strong>. Because the payload was valid JSON and valid <code>DOUBLE</code>, Spark appended it straight into <code>prod.orders</code>. Passive monitoring paged 3 hours later—long after 3 downstream systems were poisoned.</p>
+  </section>
+
+  <h2>2. Mechanism: Blue-Green Deployments for Your Data Lake (6 min)</h2>
+  <p>In ECS/EKS Blue-Green deployments, you spin up a Green task set, run health checks against a test listener, and shift ALB traffic only if checks pass. <strong>Write-Audit-Publish (WAP)</strong> brings that exact invariant to AWS S3 + Apache Iceberg:</p>
+  <ol>
+    <li><strong>Write (Stage):</strong> Spark writes the batch to an isolated Iceberg branch (<code>audit_2026_12_23_09</code>). Production readers on <code>main</code> stay pinned to <code>snap_100</code>.</li>
+    <li><strong>Audit (Gate):</strong> Glue Data Quality (DQDL) or PyDeequ validates volume, nulls, uniqueness, and distribution against the audit branch.</li>
+    <li><strong>Publish (Atomic Swap):</strong> If every check passes, <code>fast_forward('prod.orders', 'main', 'audit_...')</code> flips the Glue Data Catalog pointer atomically in milliseconds with <strong>zero S3 bytes copied</strong>. If any check fails, <code>main</code> stays on <code>snap_100</code> and the bad branch stays queryable for forensics.</li>
+  </ol>
+
+  <h2>3. Interactive WAP Circuit Breaker Simulator (5 min)</h2>
+  <p class="muted">Pick a real production failure and compare <strong>Direct Append</strong>, <strong>WAP Fail-Closed</strong>, and <strong>WAP Row-Level Quarantine</strong>. Predict whether downstream consumers are poisoned or stale before switching modes.</p>
+
+  <div class="card">
+    <div class="controls">
+      <label>Incoming Batch Scenario
+        <select id="scenarioSelect">
+          <option value="healthy">1 · Healthy hourly batch (10,240 rows, $49.10 avg)</option>
+          <option value="unit_bug_100x" selected>2 · 100x Unit Bug (cents vs dollars, $4,890 avg)</option>
+          <option value="upstream_null_drop">3 · CDC Null Drop (38% null customer_id)</option>
+          <option value="volume_cliff">4 · MSK Lag Volume Cliff (1,200 rows, -88%)</option>
+          <option value="duplicate_replay">5 · Duplicate Replay (+99% rows, 49.2% dup IDs)</option>
+        </select>
+      </label>
+      <label>Publishing Pattern
+        <select id="modeSelect">
+          <option value="direct_append">Direct Append (No Circuit Breaker)</option>
+          <option value="wap_fail_closed" selected>WAP + Iceberg Branch (Fail-Closed)</option>
+          <option value="wap_quarantine">WAP + Row-Level Quarantine</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="metrics" id="metricsBox"></div>
+    <div class="svg-wrap" id="diagramBox"></div>
+    <div id="rulesBox" style="margin-top:12px;"></div>
+    <p id="explanationBox" style="margin:12px 0 0; padding:10px 12px; background:#0e1726; border-radius:8px; border-left:4px solid var(--accent);"></p>
+  </div>
+
+  <h2>4. Step-by-Step Execution Trace (Synced with <code>example.py</code>)</h2>
+  <div class="card">
+    <div class="actions" style="margin-top:0; margin-bottom:10px;">
+      <button type="button" id="prevStep" class="secondary">Previous step</button>
+      <button type="button" id="nextStep">Run next step</button>
+      <button type="button" id="resetStep" class="secondary">Reset</button>
+      <span id="stepCounter" class="muted"></span>
+    </div>
+    <pre id="codeTrace"></pre>
+    <div id="traceState" class="muted" style="padding:10px 12px; background:#0e1726; border-radius:8px;"></div>
+  </div>
+
+  <h2>5. Staff Engineer Tradeoffs &amp; Failure Boundaries (4 min)</h2>
+  <div class="card">
+    <ul>
+      <li><strong>Freshness vs. Correctness SLO:</strong> Fail-closed WAP intentionally triggers a freshness breach to protect correctness. Use fail-closed for Tier-1 finance/ML/exec tables; use warn-and-publish for exploratory logs.</li>
+      <li><strong>The Row-Level Quarantine Trap:</strong> Quarantining 38% of rows with null <code>customer_id</code> makes every published row look valid—while silently understating <code>SUM(amount_usd)</code> by 38%! Always cap quarantine rate (e.g., fail-closed if <code>quarantined_pct &gt; 2%</code>).</li>
+      <li><strong>Concurrent Writers:</strong> <code>fast_forward</code> rejects concurrent advances to <code>main</code>. Serialize publishes per table via Step Functions / DynamoDB lock or carefully evaluate <code>cherrypick_snapshot</code>.</li>
+      <li><strong>AWS FinOps Gotcha:</strong> Failed audit branches pin S3 Parquet files forever unless configured with <code>RETAIN 7 DAYS</code> and paired with scheduled <code>expire_snapshots</code> + <code>remove_orphan_files</code>.</li>
+    </ul>
+  </div>
+
+  <h2>6. Staff Readiness Check (3 min)</h2>
+  <div class="card" id="quizSection">
+    <div class="quiz-q" data-q="0">
+      <strong>Q1 (Prediction):</strong> Your <code>prod.orders</code> table uses WAP Fail-Closed (30% min-volume rule). An MSK broker slowdown leaves only 1,200 rows (12% of baseline) in the 2:00 PM batch. What do Amazon Athena users see at 2:05 PM?
+      <label class="quiz-opt"><input type="radio" name="q0" value="0" /> They see the 1,200 new rows with a warning banner.</label>
+      <label class="quiz-opt"><input type="radio" name="q0" value="1" /> They still see <code>snap_100</code>; the bad batch stays isolated on the audit branch and a Freshness SLO alert fires.</label>
+      <label class="quiz-opt"><input type="radio" name="q0" value="2" /> Athena returns HTTP 503 until the branch is manually deleted.</label>
+      <div class="feedback" id="fb0"></div>
+    </div>
+
+    <div class="quiz-q" data-q="1">
+      <strong>Q2 (Rationale):</strong> Why can row-level quarantine silently corrupt a revenue dashboard even when every published row passes all column checks?
+      <label class="quiz-opt"><input type="radio" name="q1" value="0" /> Diverting 38% of monetary orders due to a nullable secondary column makes published rows valid while understating aggregate revenue by 38%.</label>
+      <label class="quiz-opt"><input type="radio" name="q1" value="1" /> Iceberg automatically merges quarantined rows back into <code>main</code> during compaction.</label>
+      <label class="quiz-opt"><input type="radio" name="q1" value="2" /> AWS Glue Data Catalog rejects tables with multiple branches.</label>
+      <div class="feedback" id="fb1"></div>
+    </div>
+
+    <div class="quiz-q" data-q="2">
+      <strong>Q3 (FinOps Boundary):</strong> Six months after adopting WAP across 200 Iceberg tables, S3 storage spend grows 3× faster than raw ingestion. What is the likeliest WAP-specific root cause?
+      <label class="quiz-opt"><input type="radio" name="q2" value="0" /> <code>fast_forward</code> copies all Parquet files to a new S3 prefix on each run.</label>
+      <label class="quiz-opt"><input type="radio" name="q2" value="1" /> Failed audit branches lack retention policies, pinning old snapshots and blocking <code>expire_snapshots</code> from deleting S3 objects.</label>
+      <label class="quiz-opt"><input type="radio" name="q2" value="2" /> Glue Data Quality charges per GB of S3 data.</label>
+      <div class="feedback" id="fb2"></div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="gradeBtn">Check Answers</button>
+      <button type="button" id="resetQuizBtn" class="secondary">Reset Quiz</button>
+      <span id="scoreReadout" style="font-weight:700;"></span>
+    </div>
+  </div>
+</main>
+
+<script>
+const BASELINE = { snapshotId: 'snap_100', rows: 10000, avgUsd: 48.50 };
+const SCENARIOS = {
+  healthy: { label: 'Healthy batch', rows: 10240, avgUsd: 49.10, nullPct: 0.05, dupPct: 0.0, corruptPct: 0.0 },
+  unit_bug_100x: { label: '100x Unit Bug (cents)', rows: 10120, avgUsd: 4890.00, nullPct: 0.04, dupPct: 0.0, corruptPct: 100.0 },
+  upstream_null_drop: { label: '38% Null customer_id', rows: 9980, avgUsd: 47.80, nullPct: 38.0, dupPct: 0.0, corruptPct: 38.0 },
+  volume_cliff: { label: 'MSK Lag (-88% rows)', rows: 1200, avgUsd: 48.90, nullPct: 0.08, dupPct: 0.0, corruptPct: 0.0 },
+  duplicate_replay: { label: 'Duplicate Replay', rows: 19900, avgUsd: 48.40, nullPct: 0.05, dupPct: 49.2, corruptPct: 49.2 }
+};
+
+function auditBatch(s) {
+  const fails = [];
+  const rowRatio = s.rows / BASELINE.rows;
+  const avgRatio = s.avgUsd / BASELINE.avgUsd;
+  if (rowRatio < 0.70) fails.push(`VOLUME_LOW (${s.rows} rows = ${Math.round(rowRatio*100)}% of baseline)`);
+  if (rowRatio > 1.40) fails.push(`VOLUME_HIGH (${s.rows} rows = ${Math.round(rowRatio*100)}% of baseline)`);
+  if (avgRatio > 2.00) fails.push(`DISTRIBUTION_SPIKE (avg=$${s.avgUsd.toLocaleString()}, ${avgRatio.toFixed(1)}x baseline)`);
+  if (s.nullPct > 1.0) fails.push(`NULL_SPIKE (customer_id null=${s.nullPct.toFixed(1)}%)`);
+  if (s.dupPct > 0.1) fails.push(`UNIQUENESS_FAIL (dup order_id=${s.dupPct.toFixed(1)}%)`);
+  return { passed: fails.length === 0, fails };
+}
+
+function runSimulation(scenarioKey, mode) {
+  const s = SCENARIOS[scenarioKey];
+  const { passed, fails } = auditBatch(s);
+  if (mode === 'direct_append') {
+    return {
+      passed, fails, mainSnap: 'snap_101', poisoned: !passed, blast: passed ? 0 : 3, stale: false, quarantined: 0,
+      note: passed
+        ? 'Batch is healthy and published directly to main (snap_101).'
+        : 'DANGER: Direct Append bypassed audit gates. Athena, Redshift, and SageMaker Feature Store are now reading corrupted snap_101.'
+    };
+  }
+  if (mode === 'wap_fail_closed') {
+    return {
+      passed, fails, mainSnap: passed ? 'snap_101' : 'snap_100', poisoned: false, blast: 0, stale: !passed, quarantined: passed ? 0 : s.rows,
+      note: passed
+        ? 'All audit gates passed on audit_branch. Iceberg fast_forward atomically updated main -> snap_101 with zero data copied.'
+        : 'CIRCUIT OPEN: main remains safely pinned to snap_100 (0 poisoned consumers). Bad data stays isolated on audit_branch for forensics while Freshness alert pages on-call.'
+    };
+  }
+  const globalFail = fails.some(f => f.startsWith('VOLUME_LOW') || f.startsWith('DISTRIBUTION_SPIKE'));
+  if (passed) {
+    return {
+      passed: true, fails: [], mainSnap: 'snap_101', poisoned: false, blast: 0, stale: false, quarantined: 0,
+      note: 'All audit gates passed. main fast-forwarded cleanly to snap_101.'
+    };
+  }
+  if (globalFail) {
+    return {
+      passed: false, fails: [...fails, 'ESCALATED_TO_FAIL_CLOSED'], mainSnap: 'snap_100', poisoned: false, blast: 0, stale: true, quarantined: s.rows,
+      note: 'ESCALATED TO FAIL-CLOSED: Row-level quarantine cannot rescue a global volume cliff or 100% currency-unit bug. main stays at snap_100.'
+    };
+  }
+  const badRows = Math.round(s.rows * (s.corruptPct / 100));
+  const cleanRows = s.rows - badRows;
+  return {
+    passed: false, fails: [...fails, `QUARANTINED_${badRows}_ROWS`], mainSnap: `snap_101_clean(${cleanRows}r)`, poisoned: false, blast: 1, stale: false, quarantined: badRows,
+    note: `PARTIAL PUBLISH CAUTION: ${badRows.toLocaleString()} bad rows diverted to orders_quarantine, ${cleanRows.toLocaleString()} clean rows published. Freshness stays green, BUT aggregate totals (e.g., total revenue) are understated unless quarantine rate is capped!`
+  };
+}
+
+function renderDiagram(res, mode) {
+  const gateColor = res.passed ? '#22c55e' : (mode === 'direct_append' ? '#64748b' : '#ef4444');
+  const mainColor = res.poisoned ? '#ef4444' : (res.blast === 1 ? '#f59e0b' : '#22c55e');
+  const gateText = mode === 'direct_append' ? 'SKIPPED' : (res.passed ? 'PASS' : 'BLOCKED');
+  const consumerLabel = res.poisoned ? '3 CONSUMERS POISONED' : (res.blast === 1 ? 'UNDERSTATED TOTALS' : (res.stale ? 'CLEAN (STALE snap_100)' : 'CLEAN & FRESH'));
+  return `<svg viewBox="0 0 720 210" role="img" aria-label="WAP architecture flow diagram">
+    <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#94a3b8"/></marker></defs>
+    <rect x="14" y="68" width="132" height="68" rx="10" fill="#172338" stroke="#38bdf8" stroke-width="2"/>
+    <text x="80" y="96" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">EMR / Glue Spark</text>
+    <text x="80" y="116" text-anchor="middle" fill="#98abc8" font-size="12">Writes snap_101</text>
+
+    <line x1="146" y1="102" x2="198" y2="102" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arr)"/>
+
+    <rect x="206" y="34" width="150" height="58" rx="10" fill="#172338" stroke="#f59e0b" stroke-width="2"/>
+    <text x="281" y="58" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700">Iceberg audit_branch</text>
+    <text x="281" y="77" text-anchor="middle" fill="#98abc8" font-size="12">${mode === 'direct_append' ? '(bypassed)' : 'snap_101 isolated'}</text>
+
+    <rect x="206" y="118" width="150" height="58" rx="10" fill="#172338" stroke="${gateColor}" stroke-width="2.5"/>
+    <text x="281" y="142" text-anchor="middle" fill="#e6edf7" font-size="12" font-weight="700">Glue DQ / PyDeequ</text>
+    <text x="281" y="161" text-anchor="middle" fill="${gateColor}" font-size="12" font-weight="700">${gateText}</text>
+
+    <line x1="356" y1="102" x2="410" y2="102" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arr)"/>
+
+    <rect x="418" y="62" width="136" height="80" rx="10" fill="#172338" stroke="${mainColor}" stroke-width="2.5"/>
+    <text x="486" y="90" text-anchor="middle" fill="#e6edf7" font-size="12" font-weight="700">Glue Catalog: main</text>
+    <text x="486" y="112" text-anchor="middle" fill="${mainColor}" font-size="12" font-weight="700">${res.mainSnap}</text>
+    <text x="486" y="130" text-anchor="middle" fill="#98abc8" font-size="11">Atomic pointer</text>
+
+    <line x1="554" y1="102" x2="594" y2="102" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arr)"/>
+
+    <rect x="600" y="52" width="110" height="100" rx="10" fill="#172338" stroke="${mainColor}" stroke-width="2"/>
+    <text x="655" y="78" text-anchor="middle" fill="#e6edf7" font-size="12" font-weight="700">Consumers</text>
+    <text x="655" y="98" text-anchor="middle" fill="#98abc8" font-size="11">Athena</text>
+    <text x="655" y="114" text-anchor="middle" fill="#98abc8" font-size="11">Redshift</text>
+    <text x="655" y="130" text-anchor="middle" fill="#98abc8" font-size="11">SageMaker</text>
+    <text x="655" y="192" text-anchor="middle" fill="${mainColor}" font-size="12" font-weight="700">${consumerLabel}</text>
+  </svg>`;
+}
+
+function updateSim() {
+  const sKey = document.getElementById('scenarioSelect').value;
+  const mode = document.getElementById('modeSelect').value;
+  const res = runSimulation(sKey, mode);
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="label">Live main Pointer</div><div class="val ${res.poisoned ? 'bad' : 'ok'}">${res.mainSnap}</div></div>
+    <div class="metric"><div class="label">Consumers Poisoned</div><div class="val ${res.poisoned ? 'bad' : (res.blast ? 'warn' : 'ok')}">${res.poisoned ? '3 / 3' : (res.blast ? '1 (understated)' : '0 / 3')}</div></div>
+    <div class="metric"><div class="label">Freshness SLO</div><div class="val ${res.stale ? 'warn' : 'ok'}">${res.stale ? 'STALE (Held)' : 'FRESH'}</div></div>
+    <div class="metric"><div class="label">Isolated / Quarantined</div><div class="val">${res.quarantined.toLocaleString()} rows</div></div>
+  `;
+  document.getElementById('diagramBox').innerHTML = renderDiagram(res, mode);
+  document.getElementById('rulesBox').innerHTML = res.fails.length
+    ? res.fails.map(f => `<span class="rule-pill">${f}</span>`).join('')
+    : '<span class="rule-pill pass">ALL 5 AUDIT GATES PASSED</span>';
+  document.getElementById('explanationBox').textContent = res.note;
+}
+
+const TRACE_STEPS = [
+  { line: 0, code: '1. CREATE OR REPLACE BRANCH audit_2026_12_23_09', state: 'main -> snap_100 | audit_branch -> snap_100 (isolated branch pointer created in Glue Catalog)' },
+  { line: 1, code: '2. incoming_df.writeTo("prod.orders").append()  # spark.wap.branch active', state: 'main -> snap_100 (unchanged!) | audit_branch -> snap_101 (10,120 rows, avg=$4,890.00)' },
+  { line: 2, code: '3. audit_batch(snap_101)  # Glue Data Quality / PyDeequ checks', state: 'FAIL: DISTRIBUTION_SPIKE ($4,890.00 is 100.8x baseline $48.50; threshold <= 2.0x)' },
+  { line: 3, code: '4. if passed: CALL fast_forward("prod.orders", "main", branch)', state: 'SKIPPED! Circuit breaker opens. main stays at snap_100; 0 downstream tables poisoned.' },
+  { line: 4, code: '5. emit_cloudwatch_emf(status="BLOCKED") + keep audit_branch 7d', state: 'On-call paged with exact branch query; Athena/Redshift stay accurate while root cause is fixed.' }
+];
+let currentStep = 0;
+
+function renderTrace() {
+  document.getElementById('stepCounter').textContent = `Step ${currentStep + 1} of ${TRACE_STEPS.length}`;
+  document.getElementById('codeTrace').innerHTML = TRACE_STEPS.map((st, idx) =>
+    `<span class="step-line ${idx === currentStep ? 'active' : ''}">${st.code}</span>`
+  ).join('');
+  document.getElementById('traceState').textContent = 'State: ' + TRACE_STEPS[currentStep].state;
+}
+
+const ANSWERS = [
+  { correct: 1, ok: 'Correct! main stays pinned to snap_100; WAP trades freshness for correctness and pages on-call.', bad: 'Not quite. With WAP fail-closed, Athena never errors and never reads the partial batch—it stays cleanly on snap_100 while the Freshness SLO alerts.' },
+  { correct: 0, ok: 'Correct! Row-level checks do not protect aggregate completeness. Always pair quarantine with a max-quarantine-% circuit breaker.', bad: 'Not quite. Quarantining 38% of valid revenue rows due to a nullable foreign key leaves published rows valid while silently understating revenue totals by 38%.' },
+  { correct: 1, ok: 'Correct! Unexpired audit branches retain references to S3 Parquet files forever unless configured with RETAIN N DAYS + expire_snapshots.', bad: 'Not quite. fast_forward is metadata-only (zero S3 copy), and Glue DQ bills by DPU-hours. Unexpired audit branches pinning snapshots cause S3 bloat.' }
+];
+
+function gradeQuiz() {
+  let score = 0;
+  let answered = 0;
+  ANSWERS.forEach((ans, idx) => {
+    const sel = document.querySelector(`input[name="q${idx}"]:checked`);
+    const fb = document.getElementById(`fb${idx}`);
+    if (!sel) {
+      fb.className = 'feedback bad';
+      fb.textContent = 'Select an option to check your prediction.';
+      return;
+    }
+    answered++;
+    const isOk = Number(sel.value) === ans.correct;
+    if (isOk) score++;
+    fb.className = 'feedback ' + (isOk ? 'ok' : 'bad');
+    fb.textContent = isOk ? ans.ok : ans.bad;
+  });
+  document.getElementById('scoreReadout').textContent = `Score: ${score} / ${ANSWERS.length} (${answered}/${ANSWERS.length} answered)`;
+  try {
+    localStorage.setItem('aws-data-obs-day1', JSON.stringify({ score, ts: new Date().toISOString() }));
+  } catch (_) {}
+}
+
+document.getElementById('scenarioSelect').addEventListener('change', updateSim);
+document.getElementById('modeSelect').addEventListener('change', updateSim);
+document.getElementById('prevStep').addEventListener('click', () => { currentStep = Math.max(0, currentStep - 1); renderTrace(); });
+document.getElementById('nextStep').addEventListener('click', () => { currentStep = Math.min(TRACE_STEPS.length - 1, currentStep + 1); renderTrace(); });
+document.getElementById('resetStep').addEventListener('click', () => { currentStep = 0; renderTrace(); });
+document.getElementById('gradeBtn').addEventListener('click', gradeQuiz);
+document.getElementById('resetQuizBtn').addEventListener('click', () => {
+  document.querySelectorAll('input[type="radio"]').forEach(el => { el.checked = false; });
+  document.querySelectorAll('.feedback').forEach(el => { el.className = 'feedback'; el.textContent = ''; });
+  document.getElementById('scoreReadout').textContent = '';
+});
+
+updateSim();
+renderTrace();
+</script>
+</body>
+</html>

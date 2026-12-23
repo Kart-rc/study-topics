@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "program": "Staff Engineer: AWS, Data Observability & Production Delivery",
+  "repository": "Kart-rc/study-topics",
+  "base_path": "aws-data-observability",
+  "timezone": "America/Los_Angeles",
+  "delivery_time": "18:00",
+  "target_minutes_per_lesson": 20,
+  "pillars": [
+    "data-observability",
+    "aws-data-platform",
+    "staff-judgment",
+    "tooling-instrumentation",
+    "cicd-containers"
+  ],
+  "review_offsets_days": [1, 3, 7, 14, 30],
+  "last_generated_day": 1,
+  "days": [
+    {
+      "number": 1,
+      "folder": "Day1",
+      "date": "2026-12-23",
+      "pillar": "data-observability",
+      "secondary_pillars": ["aws-data-platform", "cicd-containers"],
+      "slug": "wap-iceberg-circuit-breaker",
+      "title": "Write-Audit-Publish (WAP) Circuit Breakers on AWS S3 + Apache Iceberg",
+      "key_takeaway": "Use Iceberg branches + Glue Data Quality gates to get zero-copy Blue-Green deployment semantics for data pipelines; explicitly bound quarantine rates and snapshot retention.",
+      "review_keys": [],
+      "status": "generated"
+    }
+  ]
+}

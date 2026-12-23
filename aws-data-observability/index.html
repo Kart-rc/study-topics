@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Staff Engineer Track · AWS, Data Observability &amp; Delivery</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #121c2e;
+      --card: #172338;
+      --border: #2a3a57;
+      --text: #e6edf7;
+      --muted: #98abc8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    main { max-width: 920px; margin: 0 auto; padding: 28px 16px 64px; }
+    h1 { margin: 0 0 8px; font-size: 1.9rem; }
+    .subtitle { color: var(--muted); margin: 0 0 24px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #1d314f;
+      color: #93c5fd;
+      border: 1px solid #2e4a73;
+    }
+    .day-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .day-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .day-card h2 { margin: 4px 0 8px; font-size: 1.2rem; }
+    .day-card p { margin: 0 0 12px; color: var(--muted); font-size: 0.95rem; }
+    .links { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.9rem; font-weight: 600; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Staff Engineer Daily Track: AWS &amp; Data Observability</h1>
+  <p class="subtitle">Daily ~20-minute deep dives at 6:00 PM PT (9:00 PM ET) covering Data Observability, AWS Data Internals, Staff Architecture Judgment, Instrumentation, and CI/CD / ECS / EKS Progressive Delivery.</p>
+  <div class="pill-row">
+    <span class="pill">Data Observability &amp; Lineage</span>
+    <span class="pill">AWS S3 · Iceberg · Glue · EMR · MSK · Redshift</span>
+    <span class="pill">OpenTelemetry · CloudWatch · Prometheus</span>
+    <span class="pill">GitHub Actions · CI/CD · ECS · EKS · Blue-Green · Canary</span>
+    <span class="pill">Staff RFCs · SLOs · FinOps</span>
+  </div>
+
+  <section id="days">
+    <article class="day-card">
+      <div class="day-meta">
+        <span><strong>Day 1</strong> · 2026-12-23</span>
+        <span>data-observability · aws-data-platform · cicd-containers</span>
+      </div>
+      <h2>Write-Audit-Publish (WAP) Circuit Breakers on AWS S3 + Apache Iceberg</h2>
+      <p>Use Iceberg branches + Glue Data Quality gates to get zero-copy Blue-Green deployment semantics for data pipelines; explicitly bound quarantine rates and snapshot retention.</p>
+      <div class="links">
+        <a href="./Day1/lesson.html">Open Interactive Lesson →</a>
+        <a href="./Day1/lesson.md">Read Markdown</a>
+        <a href="./Day1/example.py">View Python Model</a>
+      </div>
+    </article>
+  </section>
+</main>
+</body>
+</html>
