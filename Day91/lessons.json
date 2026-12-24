@@ -1,0 +1,150 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Restart is not recovery—budget for the backlog to drain",
+    "goal": "Turn a streaming recovery promise into a measurable requirement for sustained end-to-end throughput.",
+    "tag": "Distinguished Engineer · recovery capacity · streaming",
+    "concept": "<p>A checkout lane closes for half an hour. When it reopens, the cashier serves customers just as quickly as new ones join. The lane is open, but the line never gets shorter. To clear it, the store has to serve new customers and make progress on the old line at the same time.</p><p>The same thing happens when a Kafka-to-Spark pipeline restarts behind live traffic. <strong>Net drain</strong> is successful end-to-end output per minute minus new input per minute. Use unique, usable output, not Spark task attempts. If net drain is zero, lag does not improve; if it is negative, lag grows. If positive and steady, divide the starting backlog by net drain to estimate time to catch up.</p><p>Give the restart and catch-up clocks different names. The example has a 60-minute target <em>after</em> restart; it does not promise 60 minutes from outage onset. If the business sets a deadline from outage onset, subtract the elapsed outage and restart time first. Then assign a joint recovery budget to the source, transform and sink owners. A restart alert can be green while the consumer's freshness target remains out of reach.</p><p><strong>Foundation.</strong> Amazon's 2019 account explains how asynchronous queues hold work through outages but can delay useful recovery. <strong>Current guidance.</strong> Amazon MSK documents offset-lag metrics and conditions under which metrics are absent. Spark documents source intake limits and notes its Kafka source does not commit consumer offsets. Verify progress with the query's checkpoint/progress and the sink's usable output; do not treat missing consumer-group metrics as zero. This is applied operational judgment, not a release announcement or original research claim.</p>",
+    "example": "<p>A synthetic settlements stream keeps accepting 600 events per minute through a 30-minute Spark outage. Assume no queue before the outage and no loss: 18,000 events are waiting at restart. At 600 usable events per minute, the line is unchanged. Scaling Spark to 1,200 alone leaves the sink capped at 750, so net drain is 150 and catch-up takes 120 minutes. To drain within 60 minutes, the whole path needs 600 + 18,000 ÷ 60 = <strong>900 usable events/minute</strong>. With Spark at 1,200 and the sink at a measured 900, the toy meets the target exactly, without safety margin.</p><p>Before promising that target, run a bounded recovery drill at live arrival rates. Check partition skew, source retention and downstream pressure; verify the same business output as in steady state. Prefer an agreed stop threshold over turning up Spark and hoping the destination can absorb it.</p>",
+    "use_case": {
+      "when": "Use it when a durable Kafka stream keeps accepting events while a transformation or destination goes unavailable and consumers need a firm catch-up target.",
+      "example": "Run a synthetic backlog through MSK → Spark on EKS → the settlement serving table. Ask source, compute and sink owners to measure actual output together, per critical partition, and verify a consumer-visible freshness probe at the agreed recovery point.",
+      "decision": "Budget against measured sustainable output. If 900/min is too expensive or unsafe, negotiate more catch-up time, isolate recovery capacity, or agree which noncritical work may be paused. Retention protects replayability; it does not create drain capacity."
+    },
+    "sim": "<style>\n.backlog-viz{background:#f3f8f4;color:#192d32;padding:12px;border-radius:12px;margin:12px 0}.backlog-viz svg{width:100%;height:auto;display:block}.lab select{max-width:100%;font:inherit}.lab output{font-variant-numeric:tabular-nums}\n</style><div id=\"world\"><label>Recovery configuration <select id=\"capacityCase\"><option value=\"restart\">Restart: 600 transform / 750 sink</option><option value=\"spark\">Scale Spark only: 1,200 / 750</option><option value=\"joint\">Raise sink too: 1,200 / 900</option></select></label><label>Minutes after restart <input id=\"replayMinute\" type=\"range\" min=\"0\" max=\"120\" step=\"15\" value=\"60\"></label><div id=\"queueView\" aria-live=\"polite\"></div></div>",
+    "js": "const capacityPlans={restart:[600,750],spark:[1200,750],joint:[1200,900]};\nfunction drawBacklog(){\n const incoming=600, start=18000, limit=120, target=60;\n const [spark,sink]=capacityPlans[capacityCase.value];\n const minute=Number(replayMinute.value||60), effective=Math.min(spark,sink), net=effective-incoming;\n const remaining=t=>Math.max(0,start-net*t);\n const x=t=>42+3*t, y=n=>142-n*114/start;\n const points=Array.from({length:121},(_,i)=>x(i)+','+y(remaining(i))).join(' ');\n const eta=net>0 ? Math.ceil(start/net)+' min' : 'no catch-up at this rate';\n const result=remaining(target)===0?'meets target in the toy':'misses target';\n queueView.innerHTML='<p>Minute '+minute+': <strong>'+remaining(minute).toLocaleString('en-US')+' events waiting</strong>. Usable output '+effective+'/min, net drain '+net+'/min. Catch-up: '+eta+'; '+result+'.</p><div class=\"backlog-viz\"><strong>Events waiting since restart</strong><svg viewBox=\"0 0 430 178\" role=\"img\" aria-label=\"Backlog starts at 18,000; '+remaining(target)+' events remain at the 60-minute target and '+remaining(minute)+' at the selected minute\"><path d=\"M42 28 V142 H402\" fill=\"none\" stroke=\"#47675d\"/><line x1=\"222\" x2=\"222\" y1=\"24\" y2=\"142\" stroke=\"#825a12\" stroke-dasharray=\"5 4\"/><polyline points=\"'+points+'\" fill=\"none\" stroke=\"#166e54\" stroke-width=\"3\"/><circle cx=\"'+x(minute)+'\" cy=\"'+y(remaining(minute))+'\" r=\"5\" fill=\"#10352b\"/><g fill=\"#192d32\" font-size=\"13\"><text x=\"2\" y=\"24\">18k</text><text x=\"20\" y=\"145\">0</text><text x=\"42\" y=\"164\">0 min</text><text x=\"222\" y=\"164\" text-anchor=\"middle\">60 min target</text><text x=\"402\" y=\"164\" text-anchor=\"end\">'+limit+' min</text></g></svg></div>';\n}\ncapacityCase.onchange=drawBacklog;replayMinute.oninput=drawBacklog;drawBacklog();",
+    "practice": "Before selecting each configuration, predict how many events remain at minute 60. Then move the time slider to check the first zero crossing. Find the point where more Spark capacity buys no recovery improvement because the sink sets the rate.",
+    "visual_explanation": "All three curves use the same axes (0–120 minutes, 0–18,000 events). The dashed line is the fixed 60-minute target after restart; the dot follows the selected minute. Only a zero backlog at the target meets the toy promise.",
+    "boundary": "This local JavaScript model and separately executed Python example use fixed rates and an effective capacity equal to the slower of transform and sink, with an unconstrained source during replay. They omit bursty arrivals, skew, retries, checkpoints, retention expiry, shared-resource contention, and downstream visibility delay. Rates are synthetic, not benchmarks. In production measure end-to-end verified progress and use a stressed-case margin; an exact match is not a safe guarantee.",
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "ingress = 600\noutage_minutes = 30\nbacklog = ingress * outage_minutes\ntarget = 60",
+          "note": "A 30-minute stop leaves 18,000 queued events. The 60-minute clock starts at restart."
+        },
+        {
+          "code": "def remaining(transform, sink, minute):\n    net = min(transform, sink) - ingress\n    return max(0, backlog - net * minute)\nrestart_left = remaining(600, 750, target)",
+          "note": "Restarting at the live arrival rate leaves the full 18,000 at minute 60."
+        },
+        {
+          "code": "spark_only_left = remaining(1200, 750, target)",
+          "note": "The sink limits progress to 750/min. After an hour, 9,000 events are still waiting."
+        },
+        {
+          "code": "required_output = ingress + backlog / target\njoint_left = remaining(1200, 900, target)",
+          "note": "The full path needs 900/min. Raising the sink to that sustainable rate clears the queue at minute 60."
+        }
+      ],
+      "expect": {
+        "backlog": 18000,
+        "restart_left": 18000,
+        "spark_only_left": 9000,
+        "required_output": 900.0,
+        "joint_left": 0
+      },
+      "limit": "This recorded Python execution checks the synthetic arithmetic for a constant arrival rate. It is not a Kafka, Spark, or sink benchmark.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "ingress": 600,
+            "outage_minutes": 30,
+            "backlog": 18000,
+            "target": 60
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "ingress": 600,
+            "outage_minutes": 30,
+            "backlog": 18000,
+            "target": 60,
+            "restart_left": 18000
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "ingress": 600,
+            "outage_minutes": 30,
+            "backlog": 18000,
+            "target": 60,
+            "restart_left": 18000,
+            "spark_only_left": 9000
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "ingress": 600,
+            "outage_minutes": 30,
+            "backlog": 18000,
+            "target": 60,
+            "restart_left": 18000,
+            "spark_only_left": 9000,
+            "required_output": 900.0,
+            "joint_left": 0
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "questions": [
+      [
+        "Spark can do 1,200/min, the sink does 750/min, and arrivals continue at 600/min. What is still waiting at minute 60?",
+        [
+          "0 events because Spark exceeds the required 900/min",
+          "9,000 events because only 150/min is available to drain",
+          "18,000 events because the sink does not double ingress"
+        ],
+        1,
+        "The effective output is the slower stage, 750/min. The 150/min of net drain removes 9,000 from the initial 18,000."
+      ],
+      [
+        "Why track both restart and catch-up?",
+        [
+          "They describe different conditions: a running process and a consumer caught up with live data",
+          "They measure the same condition but need different dashboard colors",
+          "A running process makes lag trends irrelevant"
+        ],
+        0,
+        "The job can be healthy at 600/min while the old line never shrinks. Catch-up needs evidence beyond process status."
+      ],
+      [
+        "The agreed 60 minutes starts at outage onset, and 30 minutes were already lost before restart. At the same backlog and arrival rate, what sustained usable output is needed?",
+        [
+          "750/min, because only the sink matters",
+          "900/min, because the clock resets after restart",
+          "1,200/min, because 18,000 must drain in 30 minutes while arrivals continue"
+        ],
+        2,
+        "The target clock does not reset; 600 extra/minute are needed for backlog, in addition to 600/minute live."
+      ]
+    ],
+    "written_questions": [
+      "Pick one real stream and specify two separate promises: when processing must restart, and when a fresh validated output must reach consumers. Which teams own the rates and the recovery proof?",
+      "In a drill, broker offset lag falls but the consumer probe remains stale. What would you check at the source, checkpoint and sink before raising concurrency, and where would you stop the drill?"
+    ],
+    "sources": [
+      [
+        "Amazon Builders’ Library: Avoiding insurmountable queue backlogs",
+        "https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/",
+        "First-party account published December 5, 2019; redirected to AWS Builder Center"
+      ],
+      [
+        "Amazon MSK: Monitor consumer lags",
+        "https://docs.aws.amazon.com/msk/latest/developerguide/consumer-lag.html",
+        "Living AWS guide; no publication date displayed. Documents group-lag statistics and absent metric conditions"
+      ],
+      [
+        "Apache Spark: Structured Streaming + Kafka Integration Guide",
+        "https://spark.apache.org/docs/latest/streaming/structured-streaming-kafka-integration.html",
+        "Official living guide displayed as Spark 4.3.0 at check time; see maxOffsetsPerTrigger and enable.auto.commit caveat"
+      ]
+    ],
+    "source_checked_on": "2026-12-24"
+  }
+]
