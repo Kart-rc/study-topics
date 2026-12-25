@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Day 2 · Apache Iceberg Metadata Internals: Manifest Pruning &amp; S3 Read Amplification</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #121c2e;
+      --card: #172338;
+      --border: #2a3a57;
+      --text: #e6edf7;
+      --muted: #98abc8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --code-bg: #0a101c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 8px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #1d314f;
+      color: #93c5fd;
+      border: 1px solid #2e4a73;
+    }
+    h1 { font-size: 1.8rem; line-height: 1.25; margin: 8px 0 10px; }
+    h2 {
+      font-size: 1.25rem;
+      margin: 28px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 { font-size: 1.05rem; margin: 18px 0 8px; color: #bae6fd; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+    .incident {
+      border-left: 4px solid var(--bad);
+      background: #1f1926;
+    }
+    .review-box {
+      border-left: 4px solid var(--accent);
+      background: #112238;
+      padding: 14px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    select, button, input[type="range"] {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 11px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: #1d4ed8;
+      border-color: #2563eb;
+      color: #fff;
+    }
+    button.secondary {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    button:hover { opacity: 0.92; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric .label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric .val { font-size: 1.15rem; font-weight: 700; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .val.ok { color: var(--ok); }
+    .val.warn { color: var(--warn); }
+    .val.bad { color: var(--bad); }
+    .svg-wrap {
+      background: #0e1726;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .svg-wrap svg { display: block; width: 100%; height: auto; min-width: 580px; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .step-line { padding: 4px 6px; border-radius: 4px; display: block; }
+    .step-line.active { background: #1e3a5f; color: #f8fafc; font-weight: 600; }
+    .rule-pill {
+      display: inline-block;
+      margin: 4px 6px 0 0;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, monospace;
+      background: #143326;
+      color: #86efac;
+      border: 1px solid #166534;
+    }
+    .rule-pill.warn {
+      background: #3b2a1a;
+      color: #fde047;
+      border-color: #854d0e;
+    }
+    .rule-pill.bad {
+      background: #3a1c25;
+      color: #fca5a5;
+      border-color: #7f1d1d;
+    }
+    .quiz-q {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+    .quiz-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-weight: 400;
+      color: var(--text);
+      flex-direction: row;
+    }
+    .quiz-opt:hover { background: #1c2b44; }
+    .feedback { margin-top: 8px; font-size: 0.9rem; padding: 8px 10px; border-radius: 8px; display: none; }
+    .feedback.ok { display: block; background: #143326; color: #bbf7d0; border: 1px solid #166534; }
+    .feedback.bad { display: block; background: #3a1c25; color: #fecaca; border: 1px solid #7f1d1d; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    @media (max-width: 600px) {
+      h1 { font-size: 1.45rem; }
+      main { padding: 14px 12px 48px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a href="../index.html">← AWS &amp; Data Observability Hub</a>
+    <span>Day 2 · 2026-12-24 · ~20 min</span>
+    <a href="./lesson.md">Read Markdown</a>
+  </div>
+
+  <div class="badges">
+    <span class="badge">AWS Lakehouse Internals</span>
+    <span class="badge">Apache Iceberg Metadata Tree</span>
+    <span class="badge">S3 Request Rate &amp; 503 Limits</span>
+    <span class="badge">Two-Phase Query Pruning</span>
+  </div>
+
+  <h1>Apache Iceberg Metadata Internals: Manifest Pruning, Compaction &amp; S3 Read Amplification</h1>
+  <p class="muted">Why compacting Parquet data files is only half the battle: eliminating S3 503 SlowDown and 100x query planning overhead.</p>
+
+  <section class="review-box">
+    <strong>Spaced Review Recall (Day 1: WAP Circuit Breakers):</strong>
+    <p style="margin:6px 0 0; font-size:0.92rem;">
+      Remember why row-level quarantine requires an upper-bound circuit breaker: dropping 35% of records due to a nullable foreign key preserves schema validity but silently corrupts aggregate metrics (<code>SUM(amount_usd)</code> drops 35%). Furthermore, unexpired Iceberg audit branches hold S3 snapshots forever—always enforce branch retention and clean up on failure.
+    </p>
+  </section>
+
+  <section class="card incident">
+    <h3>1. Incident Hook (2 min): Athena Timed Out at 30 Minutes Scanning 0 Bytes</h3>
+    <p>On Cyber Monday, BI queries on Amazon Athena and EMR Spark began timing out after 1,800 seconds with <code>S3 503 SlowDown: Please reduce your request rate</code>. In CloudWatch, data scanned was <strong>0 MB</strong>—the queries died during <code>PLANNING</code> before a single task ran.</p>
+    <p>The pipeline team ran hourly <code>rewrite_data_files</code>, so the table only had 8 Parquet files. However, 3 months of 30-second streaming commits had created <strong>20,000 uncoalesced manifest files</strong>. Concurrently querying them slammed S3's single <code>/metadata/</code> prefix limit (5,500 GET/sec), causing cascading throttle loops.</p>
+  </section>
+
+  <h2>2. Mechanism: The Iceberg Two-Phase Pruning Engine (6 min)</h2>
+  <p>Iceberg decouples planning from directory listings by traversing a 3-level metadata tree stored on AWS S3:</p>
+  <ol>
+    <li><strong>Phase 1: Manifest List Level Pruning (Zero S3 Data GETs):</strong> The query coordinator fetches the single <code>snap.avro</code> manifest list into memory. It inspects partition summary bounds (`min_date`, `max_date`) across every manifest entry and immediately discards non-matching manifests without making any S3 GET requests.</li>
+    <li><strong>Phase 2: Manifest File Level Pruning (Column Bounds Pruning):</strong> The coordinator issues parallel S3 GETs <em>only</em> for surviving manifests. Inside each manifest, it checks column min/max bounds (e.g. <code>tenant_id</code>) for each data file and skips non-matching Parquet files without opening their footers on S3.</li>
+    <li><strong>The Compaction Trap:</strong> <code>rewrite_data_files</code> compacts Parquet data files, but leaves thousands of small manifest files in the manifest list. To fix planning latency, you must run <code>rewrite_manifests</code> to coalesce and cluster manifests by partition!</li>
+  </ol>
+
+  <h2>3. Interactive Manifest Pruning &amp; S3 Throttle Simulator (5 min)</h2>
+  <p class="muted">Observe how table compaction state and query concurrency interact with S3 prefix limits. Predict whether query planning will trigger S3 503 throttles before adjusting the sliders.</p>
+
+  <div class="card">
+    <div class="controls">
+      <label>Iceberg Table State
+        <select id="stateSelect">
+          <option value="uncompacted_streaming" selected>1 · Uncompacted Streaming (80 manifests, 160 small files)</option>
+          <option value="data_compacted_only">2 · Data Compacted Only (80 manifests, 8 large files - Trap!)</option>
+          <option value="fully_compacted">3 · Fully Compacted (4 manifests + sorted tenant bounds)</option>
+          <option value="optimized_object_storage">4 · Optimized Object Storage (Hash S3 prefixes)</option>
+        </select>
+      </label>
+      <label>Query Workload
+        <select id="querySelect">
+          <option value="point_lookup" selected>Point Lookup (date='2026-12-24' AND tenant='tenant_05')</option>
+          <option value="partition_range">Partition Range (date BETWEEN '2026-12-23' AND '2026-12-24')</option>
+          <option value="full_scan">Full Table Scan (SELECT SUM(amount))</option>
+        </select>
+      </label>
+      <label>Query Concurrency (Simultaneous Queries)
+        <input type="range" id="concurrencyRange" min="1" max="30" value="1" />
+        <span id="concurrencyLabel" class="muted" style="font-weight:400;">1 concurrent query</span>
+      </label>
+    </div>
+
+    <div class="metrics" id="metricsBox"></div>
+    <div class="svg-wrap" id="diagramBox"></div>
+    <div id="rulesBox" style="margin-top:12px;"></div>
+    <p id="explanationBox" style="margin:12px 0 0; padding:10px 12px; background:#0e1726; border-radius:8px; border-left:4px solid var(--accent);"></p>
+  </div>
+
+  <h2>4. Step-by-Step Lakehouse Compaction Trace</h2>
+  <div class="card">
+    <div class="actions" style="margin-top:0; margin-bottom:10px;">
+      <button type="button" id="prevStep" class="secondary">Previous step</button>
+      <button type="button" id="nextStep">Run next step</button>
+      <button type="button" id="resetStep" class="secondary">Reset</button>
+      <span id="stepCounter" class="muted"></span>
+    </div>
+    <pre id="codeTrace"></pre>
+    <div id="traceState" class="muted" style="padding:10px 12px; background:#0e1726; border-radius:8px;"></div>
+  </div>
+
+  <h2>5. Staff Engineer Tradeoffs &amp; RFC Judgment (4 min)</h2>
+  <div class="card">
+    <ul>
+      <li><strong>Write Amplification vs. Read Latency:</strong> Ingest fast, compact asynchronously. Running compaction on every streaming micro-batch creates massive write amplification in S3 PUT charges and compute DPUs. Decouple ingestion from maintenance.</li>
+      <li><strong>The Manifest Compaction Blind Spot:</strong> Senior engineers often run <code>rewrite_data_files</code> and wonder why Athena is still slow. Manifest files are what the query coordinator fetches during <code>PLANNING</code>. Always pair data compaction with <code>rewrite_manifests</code>.</li>
+      <li><strong>S3 API Bill Exceeding Storage:</strong> On petabyte tables with uncompacted manifests, 10,000 manifests fetched 500 times an hour = 120M GET requests/day ($17,500/year just for metadata). Compaction slashes this to pennies.</li>
+      <li><strong>KMS Throttling Guardrail:</strong> When reading thousands of manifests from an SSE-KMS bucket, KMS request quotas (10k-30k req/s) can be breached. Always enable <strong>S3 Bucket Keys</strong> (`BucketKeyEnabled = true`) to cut KMS traffic by &gt;99%.</li>
+    </ul>
+  </div>
+
+  <h2>6. Staff Readiness Check (3 min)</h2>
+  <div class="card" id="quizSection">
+    <div class="quiz-q" data-q="0">
+      <strong>Q0 (Spaced Review - Day 1):</strong> An hourly ingestion pipeline quarantines 35% of records due to a nullable foreign key bug. What silent failure happens to executive dashboards?
+      <label class="quiz-opt"><input type="radio" name="q0" value="0" /> Published rows pass all column constraints, but aggregate business sums (total revenue) are silently understated by 35%.</label>
+      <label class="quiz-opt"><input type="radio" name="q0" value="1" /> Iceberg immediately fails the commit with an OCC concurrent write exception.</label>
+      <label class="quiz-opt"><input type="radio" name="q0" value="2" /> AWS Glue Catalog automatically halts Athena queries until quarantine is drained.</label>
+      <div class="feedback" id="fb0"></div>
+    </div>
+
+    <div class="quiz-q" data-q="1">
+      <strong>Q1 (Diagnostics &amp; Root Cause):</strong> An Athena query on a 500 GB Iceberg table spends 9 minutes in <code>PLANNING</code> with 0 MB scanned before running in 12 seconds. What metric do you inspect, and what is the fix?
+      <label class="quiz-opt"><input type="radio" name="q1" value="0" /> Inspect EMR shuffle partitions and increase executor memory.</label>
+      <label class="quiz-opt"><input type="radio" name="q1" value="1" /> Inspect manifest file count in table snapshots; run <code>CALL system.rewrite_manifests()</code> to coalesce fragmented streaming manifests.</label>
+      <label class="quiz-opt"><input type="radio" name="q1" value="2" /> Downgrade table format from Apache Iceberg back to Hive directory listing.</label>
+      <div class="feedback" id="fb1"></div>
+    </div>
+
+    <div class="quiz-q" data-q="2">
+      <strong>Q2 (Pruning Hierarchy):</strong> For <code>WHERE event_date='2026-12-24' AND device_os='iOS'</code> (identity partitioned on date), where is a Parquet file containing only Android events pruned?
+      <label class="quiz-opt"><input type="radio" name="q2" value="0" /> In Phase 1 (Manifest List pruning) because manifest lists store min/max bounds for all non-partition columns.</label>
+      <label class="quiz-opt"><input type="radio" name="q2" value="1" /> In Phase 2 (Manifest File pruning) using column min/max bounds stored inside the manifest file, avoiding an S3 GET for the Parquet footer.</label>
+      <label class="quiz-opt"><input type="radio" name="q2" value="2" /> By the S3 storage hardware using Parquet footer bloom filters.</label>
+      <div class="feedback" id="fb2"></div>
+    </div>
+
+    <div class="quiz-q" data-q="3">
+      <strong>Q3 (S3 Scalability):</strong> Spark Streaming writing 50,000 events/sec into S3 throws <code>S3 503 SlowDown: Please reduce your request rate</code>. How do you structurally eliminate this write bottleneck?
+      <label class="quiz-opt"><input type="radio" name="q3" value="0" /> Enable <code>write.object-storage.enabled = 'true'</code> to inject deterministic entropy hash prefixes, sharding writes across S3 backend partitions.</label>
+      <label class="quiz-opt"><input type="radio" name="q3" value="1" /> Increase the number of Spark writer tasks to 5,000 so each task writes smaller files.</label>
+      <label class="quiz-opt"><input type="radio" name="q3" value="2" /> Disable S3 object versioning.</label>
+      <div class="feedback" id="fb3"></div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="gradeBtn">Check Answers</button>
+      <button type="button" id="resetQuizBtn" class="secondary">Reset Quiz</button>
+      <span id="scoreReadout" style="font-weight:700;"></span>
+    </div>
+  </div>
+</main>
+
+<script>
+const DATES = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
+
+const QUERIES = {
+  point_lookup: {
+    name: 'point_lookup',
+    label: 'Point Lookup (date=2026-12-24, tenant=tenant_05)',
+    filterDates: ['2026-12-24'],
+    filterTenant: 'tenant_05'
+  },
+  partition_range: {
+    name: 'partition_range',
+    label: 'Partition Range (2026-12-23 to 2026-12-24)',
+    filterDates: ['2026-12-23', '2026-12-24'],
+    filterTenant: null
+  },
+  full_scan: {
+    name: 'full_scan',
+    label: 'Full Scan (SELECT SUM(amount))',
+    filterDates: null,
+    filterTenant: null
+  }
+};
+
+function runSimulation(stateKey, queryKey, concurrency = 1) {
+  const q = QUERIES[queryKey];
+  let manifestsTotal = 80;
+  let manifestsRead = 20;
+  let dataFilesTotal = 160;
+  let dataFilesRead = 40;
+  let bytesScannedMb = 600;
+  let hasHashStorage = false;
+
+  if (stateKey === 'uncompacted_streaming') {
+    manifestsTotal = 80;
+    if (!q.filterDates) {
+      manifestsRead = 80;
+      dataFilesRead = 160;
+      bytesScannedMb = 2400;
+    } else if (q.filterDates.length === 2) {
+      manifestsRead = 40;
+      dataFilesRead = 80;
+      bytesScannedMb = 1200;
+    } else {
+      manifestsRead = 20;
+      dataFilesRead = 40;
+      bytesScannedMb = 600;
+    }
+  } else if (stateKey === 'data_compacted_only') {
+    manifestsTotal = 80;
+    dataFilesTotal = 8;
+    if (!q.filterDates) {
+      manifestsRead = 80;
+      dataFilesRead = 8;
+      bytesScannedMb = 2400;
+    } else if (q.filterDates.length === 2) {
+      manifestsRead = 40;
+      dataFilesRead = 4;
+      bytesScannedMb = 1200;
+    } else {
+      manifestsRead = 20;
+      dataFilesRead = 2;
+      bytesScannedMb = 600;
+    }
+  } else if (stateKey === 'fully_compacted' || stateKey === 'optimized_object_storage') {
+    manifestsTotal = 4;
+    dataFilesTotal = 8;
+    hasHashStorage = (stateKey === 'optimized_object_storage');
+    if (!q.filterDates) {
+      manifestsRead = 4;
+      dataFilesRead = 8;
+      bytesScannedMb = 2400;
+    } else if (q.filterDates.length === 2) {
+      manifestsRead = 2;
+      dataFilesRead = 4;
+      bytesScannedMb = 1200;
+    } else {
+      manifestsRead = 1;
+      // In fully compacted, tenant_05 only matches file 1 of 2 (tenant_01..10)
+      dataFilesRead = 1;
+      bytesScannedMb = 300;
+    }
+  }
+
+  const manifestPruningPct = Math.round(((manifestsTotal - manifestsRead) / manifestsTotal) * 100);
+  const filePruningPct = Math.round(((dataFilesTotal - dataFilesRead) / dataFilesTotal) * 100);
+
+  const planningGetRequests = manifestsRead;
+  const totalMetadataGets = planningGetRequests * concurrency;
+
+  const waves = Math.ceil(planningGetRequests / 16);
+  let basePlanningMs = 8.0 + (waves * 18.0);
+  let s3503Throttled = false;
+  let planningLatencyMs = basePlanningMs;
+
+  if (totalMetadataGets > 350 && !hasHashStorage) {
+    s3503Throttled = true;
+    planningLatencyMs += 1500.0 * (totalMetadataGets / 350);
+  } else if (concurrency > 1) {
+    planningLatencyMs += concurrency * 1.5;
+  }
+
+  return {
+    stateKey,
+    queryKey,
+    concurrency,
+    manifestsTotal,
+    manifestsRead,
+    manifestPruningPct,
+    dataFilesTotal,
+    dataFilesRead,
+    filePruningPct,
+    bytesScannedMb,
+    planningGetRequests,
+    totalMetadataGets,
+    planningLatencyMs: Number(planningLatencyMs.toFixed(1)),
+    s3503Throttled,
+    hasHashStorage
+  };
+}
+
+function renderDiagram(res) {
+  const p1Color = res.manifestPruningPct > 60 ? '#22c55e' : (res.manifestPruningPct > 0 ? '#38bdf8' : '#64748b');
+  const p2Color = res.dataFilesRead < res.dataFilesTotal ? '#a855f7' : '#38bdf8';
+  const throttleColor = res.s3503Throttled ? '#ef4444' : '#22c55e';
+  const throttleText = res.s3503Throttled ? '503 SLOWDOWN (THROTTLED)' : 'SAFE (<5,500 req/s)';
+
+  return `<svg viewBox="0 0 740 220" role="img" aria-label="Iceberg Metadata Pruning Architecture">
+    <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#94a3b8"/></marker></defs>
+    
+    <!-- Table Metadata -->
+    <rect x="12" y="25" width="130" height="60" rx="8" fill="#172338" stroke="#38bdf8" stroke-width="2"/>
+    <text x="77" y="48" text-anchor="middle" fill="#e6edf7" font-size="12" font-weight="700">vN.metadata.json</text>
+    <text x="77" y="68" text-anchor="middle" fill="#98abc8" font-size="11">Current Snapshot</text>
+
+    <line x1="142" y1="55" x2="190" y2="55" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Manifest List -->
+    <rect x="194" y="20" width="160" height="70" rx="8" fill="#172338" stroke="${p1Color}" stroke-width="2"/>
+    <text x="274" y="44" text-anchor="middle" fill="#e6edf7" font-size="12" font-weight="700">snap-401.avro</text>
+    <text x="274" y="62" text-anchor="middle" fill="#93c5fd" font-size="11">Manifest List (${res.manifestsTotal} files)</text>
+    <text x="274" y="78" text-anchor="middle" fill="${p1Color}" font-size="10" font-weight="700">Phase 1 Pruning: ${res.manifestPruningPct}%</text>
+
+    <line x1="354" y1="40" x2="410" y2="40" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+    <line x1="354" y1="70" x2="410" y2="105" stroke="#64748b" stroke-dasharray="3,3" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Fetched Manifests -->
+    <rect x="414" y="16" width="140" height="52" rx="8" fill="#172338" stroke="#22c55e" stroke-width="2"/>
+    <text x="484" y="38" text-anchor="middle" fill="#86efac" font-size="11" font-weight="700">Active Manifests</text>
+    <text x="484" y="55" text-anchor="middle" fill="#e6edf7" font-size="11">${res.manifestsRead} S3 GETs needed</text>
+
+    <!-- Pruned Manifests -->
+    <rect x="414" y="86" width="140" height="44" rx="8" fill="#111827" stroke="#475569" stroke-width="1.5"/>
+    <text x="484" y="105" text-anchor="middle" fill="#94a3b8" font-size="10">Pruned Manifests</text>
+    <text x="484" y="120" text-anchor="middle" fill="#64748b" font-size="10">${res.manifestsTotal - res.manifestsRead} skipped (0 S3 GETs)</text>
+
+    <line x1="554" y1="42" x2="600" y2="42" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Data Files -->
+    <rect x="604" y="14" width="124" height="76" rx="8" fill="#172338" stroke="${p2Color}" stroke-width="2"/>
+    <text x="666" y="36" text-anchor="middle" fill="#e6edf7" font-size="11" font-weight="700">Parquet Tasks</text>
+    <text x="666" y="54" text-anchor="middle" fill="#86efac" font-size="11">${res.dataFilesRead} / ${res.dataFilesTotal} Files</text>
+    <text x="666" y="72" text-anchor="middle" fill="#98abc8" font-size="10">${res.bytesScannedMb} MB Scanned</text>
+
+    <!-- Lower Status Bar -->
+    <rect x="12" y="148" width="716" height="54" rx="8" fill="#0b1329" stroke="${throttleColor}" stroke-width="1.5"/>
+    <text x="24" y="172" fill="#98abc8" font-size="11">S3 Prefix Load (orders/metadata/):</text>
+    <text x="240" y="172" fill="${throttleColor}" font-size="12" font-weight="700">${res.totalMetadataGets} GETs across ${res.concurrency} queries → ${throttleText}</text>
+    <text x="24" y="192" fill="#98abc8" font-size="11">Estimated Planning Latency:</text>
+    <text x="240" y="192" fill="#38bdf8" font-size="12" font-weight="700">${res.planningLatencyMs} ms</text>
+  </svg>`;
+}
+
+function updateSim() {
+  const sKey = document.getElementById('stateSelect').value;
+  const qKey = document.getElementById('querySelect').value;
+  const concurrency = parseInt(document.getElementById('concurrencyRange').value, 10);
+  document.getElementById('concurrencyLabel').textContent = `${concurrency} concurrent ${concurrency === 1 ? 'query' : 'queries'}`;
+
+  const res = runSimulation(sKey, qKey, concurrency);
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="label">Manifests Read</div><div class="val ${res.manifestsRead > 10 ? 'warn' : 'ok'}">${res.manifestsRead} / ${res.manifestsTotal}</div></div>
+    <div class="metric"><div class="label">Manifest Pruned</div><div class="val ok">${res.manifestPruningPct}%</div></div>
+    <div class="metric"><div class="label">Files Read</div><div class="val">${res.dataFilesRead} / ${res.dataFilesTotal} (${res.bytesScannedMb}MB)</div></div>
+    <div class="metric"><div class="label">Planning Latency</div><div class="val ${res.s3503Throttled ? 'bad' : 'ok'}">${res.planningLatencyMs} ms</div></div>
+    <div class="metric"><div class="label">S3 503 Status</div><div class="val ${res.s3503Throttled ? 'bad' : 'ok'}">${res.s3503Throttled ? 'THROTTLED' : 'SAFE'}</div></div>
+  `;
+
+  document.getElementById('diagramBox').innerHTML = renderDiagram(res);
+
+  let pills = '';
+  if (res.s3503Throttled) {
+    pills += `<span class="rule-pill bad">S3 503 SLOWDOWN: ${res.totalMetadataGets} GETs EXCEEDS PREFIX RATE</span>`;
+  } else {
+    pills += `<span class="rule-pill">S3 PREFIX TRAFFIC SAFE: ${res.totalMetadataGets} GETs</span>`;
+  }
+  if (res.stateKey === 'data_compacted_only') {
+    pills += `<span class="rule-pill warn">WARNING: REWRITE_DATA_FILES DID NOT REWRITE MANIFESTS</span>`;
+  }
+  if (res.hasHashStorage) {
+    pills += `<span class="rule-pill">OBJECT STORAGE HASH PREFIXES ACTIVE</span>`;
+  }
+  document.getElementById('rulesBox').innerHTML = pills;
+
+  let note = '';
+  if (res.stateKey === 'uncompacted_streaming') {
+    note = 'Uncompacted streaming creates a 1:1 ratio of commits to manifests. Even with partition pruning, 20 manifests must be fetched over S3 for a single date. Concurrency triggers S3 503 SlowDown.';
+  } else if (res.stateKey === 'data_compacted_only') {
+    note = 'THE COMPACTION TRAP: Notice that data file count dropped to 2, but Manifests Read (20) and Planning Latency remained identical to uncompacted! Data compaction without manifest compaction does NOT fix query planning.';
+  } else if (res.stateKey === 'fully_compacted') {
+    note = 'OPTIMAL LAKEHOUSE: Manifests were coalesced by partition date into 4 files. Exactly 1 manifest was fetched from S3. Inside that manifest, tenant_id bounds pruned 50% of data files without opening Parquet footers.';
+  } else {
+    note = 'ENTERPRISE PRODUCTION: Fully compacted metadata combined with write.object-storage.enabled partitions data files across hash prefixes, guaranteeing immunity from S3 3,500 PUT / 5,500 GET ceilings.';
+  }
+  document.getElementById('explanationBox').textContent = note;
+}
+
+const TRACE_STEPS = [
+  { line: 0, code: '1. CALL system.rewrite_data_files("prod.orders")  -- Bin-pack small Parquet files', state: '160 files (15MB each) bin-packed into 8 large files (300MB each). BUT 80 unclustered manifest files still remain in manifest list!' },
+  { line: 1, code: '2. CALL system.rewrite_manifests("prod.orders")   -- Cluster & coalesce manifests', state: 'Manifest entries sorted by partition date and written to 4 target manifests. Manifest count reduced by 95%!' },
+  { line: 2, code: '3. ALTER TABLE prod.orders SET TBLPROPERTIES ("write.object-storage.enabled"="true")', state: 'Iceberg injects hash prefixes (e.g. s3://.../data/a7f2-date=...) sharding S3 IO across thousands of partition keys.' },
+  { line: 3, code: '4. CALL system.expire_snapshots("prod.orders", older_than => ..., retain_last => 48)', state: 'Historical snapshot tree trimmed. metadata.json shrunk from 400MB to 2MB, and orphan files marked for vacuum.' },
+  { line: 4, code: '5. Athena Coordinator: Phase 1 & Phase 2 Pruning', state: 'Single date lookup fetches exactly 1 manifest, prunes non-matching tenant data files in memory, and completes planning in 26ms with zero 503 errors!' }
+];
+let currentStep = 0;
+
+function renderTrace() {
+  document.getElementById('stepCounter').textContent = `Step ${currentStep + 1} of ${TRACE_STEPS.length}`;
+  document.getElementById('codeTrace').innerHTML = TRACE_STEPS.map((st, idx) =>
+    `<span class="step-line ${idx === currentStep ? 'active' : ''}">${st.code}</span>`
+  ).join('');
+  document.getElementById('traceState').textContent = 'State: ' + TRACE_STEPS[currentStep].state;
+}
+
+const ANSWERS = [
+  { correct: 0, ok: 'Correct! Row-level quarantine preserves row constraints but silently understates aggregate sums (total revenue) unless bounded by an aggregate threshold.', bad: 'Not quite. Row-level quarantine leaves published rows syntactically valid while silently understating aggregate sums by 35%.' },
+  { correct: 1, ok: 'Correct! Planning time in Iceberg is dominated by fetching manifest files. If PLANNING takes 9 minutes with 0 MB scanned, rewrite_manifests coalesces thousands of streaming manifests.', bad: 'Not quite. Planning time is spent fetching and parsing metadata manifests from S3, not reading data or shuffling. Run rewrite_manifests.' },
+  { correct: 1, ok: 'Correct! Non-partition column bounds are evaluated inside Manifest Files during Phase 2 pruning, avoiding an S3 GET for the Parquet footer.', bad: 'Not quite. Manifest lists only track partition bounds (Phase 1). Column bounds for non-partition columns are evaluated inside manifest files (Phase 2).' },
+  { correct: 0, ok: 'Correct! write.object-storage.enabled injects deterministic entropy hash prefixes, spreading writes across multiple S3 partitions and eliminating the 3,500 PUT/sec limit.', bad: 'Not quite. Increasing Spark tasks worsens write contention on the same prefix. Enabling write.object-storage.enabled partitions S3 keys across entropy hashes.' }
+];
+
+function gradeQuiz() {
+  let score = 0;
+  let answered = 0;
+  ANSWERS.forEach((ans, idx) => {
+    const sel = document.querySelector(`input[name="q${idx}"]:checked`);
+    const fb = document.getElementById(`fb${idx}`);
+    if (!sel) {
+      fb.className = 'feedback bad';
+      fb.textContent = 'Select an option to check your prediction.';
+      return;
+    }
+    answered++;
+    const isOk = Number(sel.value) === ans.correct;
+    if (isOk) score++;
+    fb.className = 'feedback ' + (isOk ? 'ok' : 'bad');
+    fb.textContent = isOk ? ans.ok : ans.bad;
+  });
+  document.getElementById('scoreReadout').textContent = `Score: ${score} / ${ANSWERS.length} (${answered}/${ANSWERS.length} answered)`;
+  try {
+    localStorage.setItem('aws-data-obs-day2', JSON.stringify({ score, ts: new Date().toISOString() }));
+  } catch (_) {}
+}
+
+document.getElementById('stateSelect').addEventListener('change', updateSim);
+document.getElementById('querySelect').addEventListener('change', updateSim);
+document.getElementById('concurrencyRange').addEventListener('input', updateSim);
+document.getElementById('prevStep').addEventListener('click', () => { currentStep = Math.max(0, currentStep - 1); renderTrace(); });
+document.getElementById('nextStep').addEventListener('click', () => { currentStep = Math.min(TRACE_STEPS.length - 1, currentStep + 1); renderTrace(); });
+document.getElementById('resetStep').addEventListener('click', () => { currentStep = 0; renderTrace(); });
+document.getElementById('gradeBtn').addEventListener('click', gradeQuiz);
+document.getElementById('resetQuizBtn').addEventListener('click', () => {
+  document.querySelectorAll('input[type="radio"]').forEach(el => { el.checked = false; });
+  document.querySelectorAll('.feedback').forEach(el => { el.className = 'feedback'; el.textContent = ''; });
+  document.getElementById('scoreReadout').textContent = '';
+});
+
+updateSim();
+renderTrace();
+</script>
+</body>
+</html>
