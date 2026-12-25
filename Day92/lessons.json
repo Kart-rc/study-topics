@@ -1,0 +1,250 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A metric definition change is a contract migration—not a dashboard edit",
+    "goal": "Keep old and new metric meanings explicit and use slice-level evidence to decide whether to switch consumers.",
+    "tag": "Distinguished Engineer · semantic contracts · cross-team rollout",
+    "concept": "<p>A school fundraiser reports the cash collected at each stall. Next month the treasurer wants the amount left after refunds. Both numbers are useful, but replacing one with the other under the same label makes it look as though sales fell—even if not one sale changed.</p><p>A <strong>semantic contract</strong> says what a number means: the event or grain, units, time basis, filters, grouping fields, and who owns the definition. Moving a formula into a common service can help teams use it consistently. It does not decide whether a change in meaning is compatible. The new net definition should have its own identity; keep gross available for consumers who still need it.</p><p>Use the same input snapshot to run both definitions. Ask the owner to explain each expected delta using an independent reference, and check dimensions that can change consumer decisions. Then inventory consumers—dashboards, extracts, notebooks, alerts and agent tools—and move them deliberately. Pin each report to a named definition and either backfill a comparable series or mark a visible break. Don’t compare old gross with new net as if they were the same trend. Recalibrate existing thresholds before switching.</p><p><strong>Foundation and case study.</strong> dbt Labs’ December 2023 write-up describes publishing common product-launch metrics to different tools. <strong>Current documentation.</strong> The December 23 Databricks metric-view documentation describes separating measures from grouping fields; dbt’s current YAML migration guide describes changes to how definitions are authored. A format migration and a business-meaning migration are different decisions. The gate below is an original engineering recommendation, not a research finding or a claim that these products enforce it automatically.</p>",
+    "example": "<p>On a fixed synthetic settlement date, North, South and West have gross dollars of $120, $80 and $100: $300 total. The independent refund ledger shows $30, $0 and $20, so expected net is $90, $80 and $80: $250 total.</p><p>A candidate erroneously swaps the North and West refund amounts. Its net values become $100, $80 and $70. The headline still says $250; North is $10 high and West $10 low. A West escalation rule for net below $75 would fire on the wrong value. Hold the cutover, correct refund attribution, and verify again against the ledger. The expected business delta is net minus gross (−$50 in total); an implementation residual is candidate net minus independently expected net. They answer different questions.</p>",
+    "use_case": {
+      "when": "Use this when a semantic-layer change alters which facts count, their date or grain, or a result that drives a threshold or a financial decision.",
+      "example": "On an AWS/Spark settlement platform, run a gross and net metric over the same frozen settlement batch. Reconcile refunds to a ledger not derived from the candidate join. Compare region/day and critical alerts before moving each BI, extract or tool consumer.",
+      "decision": "Finance owns the definition and reference checks; the platform team owns the dual run and rollback path; each consuming owner approves their cutover. A true label-only change does not require a second metric calculation, though external aliases can still be part of the contract."
+    },
+    "sim": "<style>\n.metric-diff{background:#f1f7ef;color:#172e28;padding:12px;border-radius:12px}.metric-diff table{width:100%;border-collapse:collapse;table-layout:fixed}.metric-diff caption{text-align:left;font-weight:bold;padding-bottom:8px}.metric-diff th,.metric-diff td{padding:.35em;text-align:right;border-bottom:1px solid #aebeb4;overflow-wrap:anywhere}.metric-diff th:first-child{text-align:left}.metric-diff .mismatch{background:#ffdbd0;color:#56261a}.metric-diff tfoot{font-weight:bold}.lab select{font:inherit;max-width:100%}\n</style><div id=\"world\"><label>Candidate net implementation <select id=\"metricCandidate\"><option value=\"swapped\">Fault: swap two refunds</option><option value=\"fixed\">Fix: ledger attribution</option></select></label><label>Evidence checked <select id=\"metricScope\"><option value=\"total\">Total only</option><option value=\"region\">Total and each region</option></select></label><div id=\"metricWorld\" aria-live=\"polite\"></div></div>",
+    "js": "const metricRows=[['North',120,30],['South',80,0],['West',100,20]];\nfunction showMetric(){\n const fixed=metricCandidate.value==='fixed', byRegion=metricScope.value==='region';\n const rows=metricRows.map(([name,gross,refund],i)=>{\n   const out=gross-(!fixed&&i!==1?metricRows[2-i][2]:refund), ref=gross-refund;\n   return [name,ref,out,out-ref];\n });\n const sum=rows.reduce((a,r)=>a+r[3],0);\n const gate=sum===0&&(!byRegion||rows.every(r=>r[3]===0));\n const cell=n=>n<0?'−$'+Math.abs(n):'$'+n;\n const data=rows.map(([n,r,o,d])=>'<tr'+(d?' class=\"mismatch\"':'')+'><th scope=\"row\">'+n+'</th><td>'+cell(r)+'</td><td>'+cell(o)+'</td><td>'+cell(d)+'</td></tr>').join('');\n metricWorld.innerHTML='<p><strong>'+(gate?'PASS':'HOLD')+'</strong> · '+(byRegion?'Total and per-region checks':'Total-only check')+'. Gross remains $300. '+(!byRegion?'Switch to region checks to see whether any differences cancel.':'Nonzero residuals are implementation mismatches.')+'</p><div class=\"metric-diff\"><table><caption>Net dollars: candidate vs independent ledger</caption><thead><tr><th scope=\"col\">Slice</th><th scope=\"col\">Expected</th><th scope=\"col\">Candidate</th><th scope=\"col\">Residual</th></tr></thead><tbody>'+(byRegion?data:'')+'</tbody><tfoot><tr><th scope=\"row\">Total</th><td>'+cell(rows.reduce((a,r)=>a+r[1],0))+'</td><td>'+cell(rows.reduce((a,r)=>a+r[2],0))+'</td><td>'+cell(sum)+'</td></tr></tfoot></table></div>';\n}\nmetricCandidate.onchange=showMetric;metricScope.onchange=showMetric;showMetric();",
+    "practice": "With the faulty candidate selected, predict what changes when you switch from total-only to region checks. Then select the fix. Which number changes—the $250 headline or the actual attribution?",
+    "visual_explanation": "The reconciliation table holds the independent expectation fixed. With region evidence expanded, the opposite-signed $10 residuals are visible even though their sum is zero. Correcting attribution clears both rows without changing the headline.",
+    "boundary": "The browser runs local JavaScript; the highlighted Python trace was executed separately and is replayed, not run in the browser. This uses integer USD, one preaggregated row per region, a frozen date, and an independent reference. Real controls must handle FX, precision, late refunds, duplicates, unknown and missing groups, many-to-many joins, and authorization. A pass proves only the checks selected; it does not authorize release. No dbt, Databricks, Snowflake or vendor queries ran.",
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "gross = {'North':120, 'South':80, 'West':100}\nledger = {'North':30, 'South':0, 'West':20}\nexpected = {r: gross[r] - ledger[r] for r in gross}\nexpected_total = sum(expected.values())",
+          "note": "The independent ledger yields $250 net, a legitimate $50 reduction from $300 gross."
+        },
+        {
+          "code": "swapped = {'North':20, 'South':0, 'West':30}\ncandidate = {r: gross[r] - swapped[r] for r in gross}\ntotal_ok = sum(candidate.values()) == expected_total",
+          "note": "Swapped refunds preserve the total. A headline-only release gate passes."
+        },
+        {
+          "code": "residual = {r: candidate[r]-expected[r] for r in gross}\nregion_ok = all(delta == 0 for delta in residual.values())",
+          "note": "North is $10 high and West $10 low. Hold the release even though the net total agrees."
+        },
+        {
+          "code": "fixed = {r: gross[r] - ledger[r] for r in gross}\nfixed_residual = {r: fixed[r] - expected[r] for r in gross}\nfixed_ok = all(delta == 0 for delta in fixed_residual.values())",
+          "note": "The toy repair uses correct ledger attribution. Each row now matches, but consumers still need a deliberate migration."
+        }
+      ],
+      "expect": {
+        "total_ok": true,
+        "region_ok": false,
+        "fixed_ok": true,
+        "residual": {
+          "North": 10,
+          "South": 0,
+          "West": -10
+        }
+      },
+      "limit": "Python verifies the toy reconciliation only. The fixed branch uses the same fixture as the reference to illustrate correct attribution; production validation should be independently derived.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "gross": {
+              "North": 120,
+              "South": 80,
+              "West": 100
+            },
+            "ledger": {
+              "North": 30,
+              "South": 0,
+              "West": 20
+            },
+            "expected": {
+              "North": 90,
+              "South": 80,
+              "West": 80
+            },
+            "expected_total": 250
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "gross": {
+              "North": 120,
+              "South": 80,
+              "West": 100
+            },
+            "ledger": {
+              "North": 30,
+              "South": 0,
+              "West": 20
+            },
+            "expected": {
+              "North": 90,
+              "South": 80,
+              "West": 80
+            },
+            "expected_total": 250,
+            "swapped": {
+              "North": 20,
+              "South": 0,
+              "West": 30
+            },
+            "candidate": {
+              "North": 100,
+              "South": 80,
+              "West": 70
+            },
+            "total_ok": true
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "gross": {
+              "North": 120,
+              "South": 80,
+              "West": 100
+            },
+            "ledger": {
+              "North": 30,
+              "South": 0,
+              "West": 20
+            },
+            "expected": {
+              "North": 90,
+              "South": 80,
+              "West": 80
+            },
+            "expected_total": 250,
+            "swapped": {
+              "North": 20,
+              "South": 0,
+              "West": 30
+            },
+            "candidate": {
+              "North": 100,
+              "South": 80,
+              "West": 70
+            },
+            "total_ok": true,
+            "residual": {
+              "North": 10,
+              "South": 0,
+              "West": -10
+            },
+            "region_ok": false
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "gross": {
+              "North": 120,
+              "South": 80,
+              "West": 100
+            },
+            "ledger": {
+              "North": 30,
+              "South": 0,
+              "West": 20
+            },
+            "expected": {
+              "North": 90,
+              "South": 80,
+              "West": 80
+            },
+            "expected_total": 250,
+            "swapped": {
+              "North": 20,
+              "South": 0,
+              "West": 30
+            },
+            "candidate": {
+              "North": 100,
+              "South": 80,
+              "West": 70
+            },
+            "total_ok": true,
+            "residual": {
+              "North": 10,
+              "South": 0,
+              "West": -10
+            },
+            "region_ok": false,
+            "fixed": {
+              "North": 90,
+              "South": 80,
+              "West": 80
+            },
+            "fixed_residual": {
+              "North": 0,
+              "South": 0,
+              "West": 0
+            },
+            "fixed_ok": true
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "questions": [
+      [
+        "The faulty net candidate totals $250, just like the ledger. What does the regional gate find?",
+        [
+          "Pass; equal totals imply equal rows",
+          "Hold: North +$10 and West −$10 cancel",
+          "Hold: the expected gross-to-net $50 is itself a defect"
+        ],
+        1,
+        "A candidate residual compares net against independent net. The expected $50 business difference is not a bug."
+      ],
+      [
+        "Why publish gross and net under separate identities while migrating?",
+        [
+          "To avoid moving alert thresholds and inventing a trend break through a silent definition swap",
+          "Because a semantic layer can serve only one consumer per metric",
+          "To make reconciliation unnecessary"
+        ],
+        0,
+        "Different financial questions need different definitions. A shared service centralizes implementation, not consumer consent or threshold calibration."
+      ],
+      [
+        "The pilot passes by region on one date. Is that enough if a refund can settle on the next day?",
+        [
+          "Yes, because a regional check proves the date logic",
+          "Yes, if the view compiles",
+          "No: agree the time basis and check late refunds across reporting dates"
+        ],
+        2,
+        "Matching one snapshot does not verify policy for cross-day refunds. A late-arrival fixture should distinguish order date, settlement date, and as-of reporting rules."
+      ]
+    ],
+    "written_questions": [
+      "Pick a metric used by two teams. Specify the old and new contracts, the independent reference, a slice that can change a decision, and the owner who signs off.",
+      "Sketch a cutover where history cannot be backfilled. Show how consumers see the series break, where the old definition stays available, and what condition triggers rollback."
+    ],
+    "sources": [
+      [
+        "dbt Labs: How we built consistent product launch metrics with the dbt Semantic Layer",
+        "https://docs.getdbt.com/blog/product-analytics-pipeline-with-dbt-semantic-layer",
+        "First-party case study published December 12, 2023; historical implementation, not current YAML guidance"
+      ],
+      [
+        "Databricks on AWS: Unity Catalog metric views",
+        "https://docs.databricks.com/aws/en/uc-semantics/metric-views/",
+        "Official documentation updated December 23, 2026; centralized measure definitions and grouping dimensions"
+      ],
+      [
+        "dbt Developer Hub: Migrate to the latest YAML spec",
+        "https://docs.getdbt.com/docs/build/latest-metrics-spec",
+        "Living first-party migration guide; no exact publication date shown. Documents implementation-format and support changes"
+      ]
+    ],
+    "source_checked_on": "2026-12-25"
+  }
+]
