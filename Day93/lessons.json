@@ -1,0 +1,205 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "No lineage edge is not proof of no consumer",
+    "goal": "Use static references, observed runs, and missing coverage to make a defensible field-retirement decision.",
+    "tag": "Distinguished Engineer · lineage evidence · field retirement",
+    "concept": "<p>A building manager checks a week's badge log before closing a side entrance. The weekly log misses the crew that comes only at month-end. A floor plan might find that route, but it can miss a visitor arriving through a manually booked door. Neither record proves nobody needs the entrance.</p><p>Data lineage maps how data travels or influences outputs. <strong>Static evidence</strong> comes from code, query definitions or declarations. <strong>Runtime evidence</strong> is what an instrumented execution observed. Treat either credible positive as a reason to investigate. Neither a missing static match nor seven quiet days prove absence. Say what was checked, against which deployment and window, and which consumers were not observable.</p><p>A Distinguished Engineer can set a shared rule for irreversible changes: known consumers need a verified migration; critical unknown consumers need their coverage gap resolved. Maintain a bounded inventory from registered owners and independent discovery (catalog grants, query logs, export registrations). Make each evidence claim at the matching grain: a read of the table alone does not establish a read of the field, and a filter on the field can matter even if the field isn't selected.</p><p><strong>Foundation and current specification.</strong> OpenLineage v1.56.0 documents design-time job metadata separately from job runs, and describes column dependencies in a dataset facet. These are evidence types, not a discovery-completeness guarantee. The gate on this page is an original operating recommendation, not a new OpenLineage feature or research result.</p>",
+    "example": "<p>A team proposes removing <code>settlements.legacy_status</code>. Its declared inventory has four critical paths. A seven-day runtime sample sees the daily controls job and a dynamically generated analyst query using the field. It misses a month-end control whose checked-in SQL filters on it. A partner export is registered but not instrumented. The combined evidence identifies three affected paths and one unknown—not three affected and one safe.</p><p>The cutover team tests the three known paths without the old field, including a replay of the month-end branch. This still leaves the export unknown. Only after the export owner verifies its exact schema and runs a representative fixture with the field removed does the toy gate permit the cutover <em>for this inventory</em>. In an enterprise, record the owners, the proof and expiry for tests, and a rollback route before approval.</p>",
+    "use_case": {
+      "when": "Use this for field removal, type changes, or filter changes on shared datasets that feed periodic, generated, or external workloads.",
+      "example": "For a settlement table built by Spark on AWS after Kafka intake, combine deployed SQL inspection with query/runtime observations and partner extract contracts. Match the catalog, schema, field, and deployed version; rehearse a month-end run rather than waiting for an ordinary weekday.",
+      "decision": "Start with critical consumers named by data-product and consuming owners. Require one positive evidence trail per known dependency and a representative test for opaque paths; use a staged deprecation or retain the old field while evidence is missing."
+    },
+    "sim": "<style>.lineage-map{padding:6px 0;display:grid;gap:8px}.lineage-map header{border:0;padding:10px;background:#e1f0e8;color:#15382e;border-radius:8px}.lineage-map ul{list-style:none;margin:0;padding-left:12px;border-left:3px solid #c2e4cd}.lineage-map li{padding:9px;margin:6px 0;border-radius:7px;background:#eef8f2;color:#17362d}.lineage-map li.open{background:#ffe6cb;color:#572e10}.lab select{font:inherit;max-width:100%}</style><div id=\"world\"><label>Evidence available <select id=\"lineageCase\"><option value=\"runtime\">1 · Seven days of runs</option><option value=\"merged\">2 · Add deployed code and inventory</option><option value=\"moved\">3 · Verify the three migrations</option><option value=\"cleared\">4 · Verify partner export</option></select></label><div id=\"lineageView\" aria-live=\"polite\"></div></div>",
+    "js": "const lineagePaths=[['Daily controls','runtime'],['Generated analyst query','runtime'],['Month-end control','static'],['Partner export','unknown']];\nfunction drawLineage(){\n const step=['runtime','merged','moved','cleared'].indexOf(lineageCase.value);\n const visible=lineagePaths.filter(([,how])=>step>0||how==='runtime');\n const status=([,how])=>how==='unknown'?(step===3?'Verified unaffected':'Unknown: no field evidence'):(step>=2?'Verified migrated':how==='static'?'Field dependency in deployed SQL':'Observed field dependency');\n const holding=visible.filter(row=>!status(row).startsWith('Verified')).length;\n const list=visible.map(row=>'<li'+(status(row).startsWith('Verified')?'':' class=\"open\"')+'><strong>'+row[0]+'</strong> — '+status(row)+'</li>').join('');\n const note=step===0?'Runtime only: 2 paths visible; inventory coverage has not been established.':holding+' unresolved of '+visible.length+' inventoried paths.';\n lineageView.innerHTML='<p><strong>'+(step===3?'GO FOR THIS INVENTORY':'HOLD')+'</strong> · '+note+'</p><div class=\"lineage-map\"><header>Proposed removal: <code>settlements.legacy_status</code></header><ul aria-label=\"Downstream paths observed or registered\">'+list+'</ul></div>';\n}\nlineageCase.onchange=drawLineage;drawLineage();",
+    "practice": "Start at seven days of runs. Predict which consumer appears when you add deployed SQL. Next verify three migrations and predict whether the partner export still blocks the cutover. Finally add the export evidence.",
+    "visual_explanation": "The field sits above its downstream paths. Adding another source of evidence reveals a new confirmed dependency and an unknown path. Verified outcomes clear the blockers, but the result is explicitly scoped to the four registered paths.",
+    "boundary": "The browser executes local JavaScript and replays separate Python snapshots. It does not parse SQL, inspect catalogs or run Spark, Kafka, or OpenLineage. Deployment mismatch, captured query text, dynamic branches, noise, stale tests, unsupported engines, and undiscovered consumers can undermine the decision. GO means the toy policy is satisfied for the declared scope, not proof that no other consumer exists.",
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "seen = ['Daily controls', 'Generated analyst query']\ncoverage_known = False\nheld = not coverage_known or bool(seen)",
+          "note": "Two dependencies appear, but the seven-day window has not established the inventory boundary."
+        },
+        {
+          "code": "static = ['Month-end control']\nunknown = ['Partner export']\nimpacted = seen + static\nremaining = impacted + unknown",
+          "note": "Code adds the month-end path; the registered export has no field-level evidence. Four paths remain unresolved."
+        },
+        {
+          "code": "verified_migrations = impacted.copy()\nremaining = [p for p in remaining if p not in verified_migrations]",
+          "note": "Three tested migrations are enough to clear those specific dependencies. The unknown export still blocks."
+        },
+        {
+          "code": "verified_unaffected = ['Partner export']\nremaining = [p for p in remaining if p not in verified_unaffected]\ncoverage_known = True\nheld = not coverage_known or bool(remaining)",
+          "note": "After the export owner verifies its contract and fixture, nothing blocks inside the declared inventory."
+        }
+      ],
+      "expect": {
+        "coverage_known": true,
+        "remaining": [],
+        "held": false
+      },
+      "limit": "The Python trace classifies fixed teaching examples; inventory confidence and proof strength are inputs, not inferred outcomes.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "seen": [
+              "Daily controls",
+              "Generated analyst query"
+            ],
+            "coverage_known": false,
+            "held": true
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "seen": [
+              "Daily controls",
+              "Generated analyst query"
+            ],
+            "coverage_known": false,
+            "held": true,
+            "static": [
+              "Month-end control"
+            ],
+            "unknown": [
+              "Partner export"
+            ],
+            "impacted": [
+              "Daily controls",
+              "Generated analyst query",
+              "Month-end control"
+            ],
+            "remaining": [
+              "Daily controls",
+              "Generated analyst query",
+              "Month-end control",
+              "Partner export"
+            ]
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "seen": [
+              "Daily controls",
+              "Generated analyst query"
+            ],
+            "coverage_known": false,
+            "held": true,
+            "static": [
+              "Month-end control"
+            ],
+            "unknown": [
+              "Partner export"
+            ],
+            "impacted": [
+              "Daily controls",
+              "Generated analyst query",
+              "Month-end control"
+            ],
+            "remaining": [
+              "Partner export"
+            ],
+            "verified_migrations": [
+              "Daily controls",
+              "Generated analyst query",
+              "Month-end control"
+            ]
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "seen": [
+              "Daily controls",
+              "Generated analyst query"
+            ],
+            "coverage_known": true,
+            "held": false,
+            "static": [
+              "Month-end control"
+            ],
+            "unknown": [
+              "Partner export"
+            ],
+            "impacted": [
+              "Daily controls",
+              "Generated analyst query",
+              "Month-end control"
+            ],
+            "remaining": [],
+            "verified_migrations": [
+              "Daily controls",
+              "Generated analyst query",
+              "Month-end control"
+            ],
+            "verified_unaffected": [
+              "Partner export"
+            ]
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "questions": [
+      [
+        "Does the missing month-end edge in seven days of runs justify removing the field?",
+        [
+          "Yes, if the daily controls job passed",
+          "No: the workload may not have run; deployed SQL shows it filters on the field",
+          "Yes, because the field never appears in the month-end output"
+        ],
+        1,
+        "A filter dependency can affect the result without appearing as an output field, and a short observation window can miss periodic jobs."
+      ],
+      [
+        "Three known consumers have migrated, but the export produced no runtime lineage. What is the decision?",
+        [
+          "Go; three green paths outvote one unknown",
+          "Accept a table-level event as proof the field is not used",
+          "Hold; resolve or explicitly govern the unknown critical path"
+        ],
+        2,
+        "The signal gap is an unknown, not proof of safety. The toy policy requires representative verification before this critical path clears."
+      ],
+      [
+        "What would most weaken the final GO conclusion?",
+        [
+          "An unmanaged loader using the same column outside the declared inventory",
+          "An independent extract test recorded for the current deployment",
+          "The daily consumer owner documenting the migration"
+        ],
+        0,
+        "The gate is scoped to observed or inventoried paths. Independent discovery and deprecation telemetry help detect unregistered workloads."
+      ]
+    ],
+    "written_questions": [
+      "For a field you might retire, list three evidence sources, one schedule or engine they can miss, and the consumer owner responsible for closing that gap.",
+      "Describe a positive lineage edge you would not trust immediately: what namespace, deployment version, timestamp, and actual field behavior would you verify?"
+    ],
+    "sources": [
+      [
+        "OpenLineage: Object Model",
+        "https://openlineage.io/docs/spec/object-model/",
+        "Documentation displayed as v1.56.0 at check time; defines design-time JobEvent and runtime RunEvent"
+      ],
+      [
+        "OpenLineage: Column Level Lineage Dataset Facet",
+        "https://openlineage.io/docs/spec/facets/dataset-facets/column_lineage_facet/",
+        "Documentation displayed as v1.56.0; models input-field dependencies and transformation types"
+      ],
+      [
+        "OpenLineage: Apache Spark integration",
+        "https://openlineage.io/docs/integrations/spark/",
+        "Documentation displayed as v1.56.0; describes extracting job and dataset metadata from Spark events and dependency graphs"
+      ]
+    ],
+    "source_checked_on": "2026-12-26"
+  }
+]
