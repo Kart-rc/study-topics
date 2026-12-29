@@ -132,10 +132,14 @@ $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(
  cards=''.join(f'<article class="card"><h2><a href="{d["folder"]}/index.html">{d["folder"]}</a></h2><p>{d["date"]} · {day_count(manifest,d)} lessons · {day_minutes(manifest,d)} minutes</p></article>' for d in reversed(manifest['days']))
  latest_tracks=expected_tracks(manifest,max(d['number'] for d in manifest['days']))
  if latest_tracks==['Distinguished Engineer']:
-  eyebrow='Daily study / Distinguished Engineer from Day61'
-  lead='A daily practice in technical direction, evidence-backed strategy, and cross-organization influence. Days 1–60 preserve the earlier multi-track curriculum.'
+  eyebrow='Distinguished Engineer study / from Day61'
+  lead='A study program in technical direction, evidence-backed strategy, and cross-organization influence. Days 1–60 preserve the earlier multi-track curriculum.'
  else:
   eyebrow='Daily study / seven tracks from Day11'
   lead='A daily practice in systems, software, technical judgment, AI engineering, emerging research, CI/CD, and APIs.'
- (R/'index.html').write_text(page('Engineering field notes',f'<header><p class="eyebrow">{eyebrow}</p><h1>Engineering field notes.</h1><p class="lead">{lead}</p><p>New material is scheduled for 6:50 PM America/New_York. Open any day below. All lessons work offline once downloaded.</p></header><div class="grid">{cards}</div>'))
+ weekday_names={'MO':'Monday','TU':'Tuesday','WE':'Wednesday','TH':'Thursday','FR':'Friday','SA':'Saturday','SU':'Sunday'}
+ weekdays=' and '.join(weekday_names[d] for d in manifest.get('generation_cadence',{}).get('weekdays',[]))
+ clock=f"{manifest['delivery_time']} {manifest['timezone']}"
+ schedule=f'{weekdays} at {clock}' if weekdays else clock
+ (R/'index.html').write_text(page('Engineering field notes',f'<header><p class="eyebrow">{eyebrow}</p><h1>Engineering field notes.</h1><p class="lead">{lead}</p><p>New material is scheduled for {esc(schedule)}. Open any day below. All lessons work offline once downloaded.</p></header><div class="grid">{cards}</div>'))
 if __name__=='__main__':render(sys.argv[1] if len(sys.argv)>1 else 'Day1')

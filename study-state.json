@@ -21,7 +21,7 @@
     30
   ],
   "automation_id": "6ab1c43862cc8191b0de8c1b7155a753",
-  "last_generated_day": 93,
+  "last_generated_day": 94,
   "days": [
     {
       "number": 1,
@@ -1877,6 +1877,22 @@
         "distinguished-engineer"
       ],
       "validation": "See Day93/VALIDATION.md. Personal mastery not assessed."
+    },
+    {
+      "number": 94,
+      "folder": "Day94",
+      "date": "2026-12-29",
+      "generation_key": "2026-12-29",
+      "status": "generated",
+      "completion": "not_assessed",
+      "review_keys": [
+        "Day25/distinguished-engineer+30",
+        "Day52/distinguished-engineer+1"
+      ],
+      "lesson_slugs": [
+        "distinguished-engineer"
+      ],
+      "validation": "See Day94/VALIDATION.md. Personal mastery not assessed."
     }
   ],
   "submitted_assessments": [],
@@ -1940,5 +1956,12 @@
     }
   ],
   "certification_plan": "certification-plan.json",
-  "certification_roadmap": "CERTIFICATION_ROADMAP.md"
+  "certification_roadmap": "CERTIFICATION_ROADMAP.md",
+  "generation_cadence": {
+    "effective_on": "2026-12-29",
+    "weekdays": [
+      "TU",
+      "TH"
+    ]
+  }
 }

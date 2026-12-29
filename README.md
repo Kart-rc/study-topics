@@ -1,6 +1,6 @@
 # Engineering field notes
 
-From Day11: seven lessons per day for an experienced data/platform engineering leader: data engineering, software engineering, Distinguished Engineer judgment, GenAI engineering, technology breakthroughs, CI/CD & GitHub Actions, and APIs & Microservices. Days 1–10 contain the original five tracks. From Day61 (November 21, 2026): one Distinguished Engineer lesson per day, 15 minutes; the other six tracks and the certification work are paused.
+Days 1–10 contain the original five tracks. Days 11–60 contain seven tracks: data engineering, software engineering, Distinguished Engineer judgment, GenAI engineering, technology breakthroughs, CI/CD & GitHub Actions, and APIs & Microservices. Starting with Day61 (November 21, 2026), each bundle contains one 15-minute Distinguished Engineer lesson; the other six tracks and certification work are paused.
 
 ## Read
 
@@ -8,9 +8,9 @@ Download or clone this repository and open `index.html` in a browser. Choose a D
 
 Each lesson includes 2 minutes of recall, 4 minutes of explanation and worked example, 5 minutes of interactive exploration, and 4 minutes of assessment. This 15-minute structure applies through Day16 and to non-data tracks afterward. From Day17, data engineering is 30 minutes (6 concept/recall, 9 Databricks, 9 Snowflake, 6 comparison/quiz), bringing the day to 120 minutes. Days1–10 remain 75 minutes and Days11–16 remain 105 minutes. Sources have dates and a checked date. Established foundations are labeled separately from new research.
 
-## Daily generation
+## Scheduled generation
 
-A ChatGPT automation runs at **6:50 PM America/New_York**, including daylight-saving changes. It researches and commits the next complete `DayN` bundle. The schedule starts generation; browsing and validation take additional time. This repository does not run an LLM or contain API credentials. `study-state.json` records the automation ID and generated bundles. `DAILY_TASK.md` contains the execution contract.
+From December 29, 2026, the program delivers **one 15-minute Distinguished Engineer lesson on Tuesdays and Thursdays at 6:50 PM America/New_York**. The prior daily cadence is historical; no lessons are backfilled for unscheduled dates. `study-state.json` records the cadence and generated bundles. `DAILY_TASK.md` contains the execution contract.
 
 Day numbers count generated bundles, not completed study sessions. There is at most one new bundle per New York calendar date. Retries repair or reuse that day's bundle. Missing dates do not create empty folders or a multi-day catch-up backlog. Commit the complete day-specific lesson set and updated state together.
 
@@ -27,7 +27,7 @@ This is a public repository. Keep personal assessment answers and confidential w
 The [Browser smoke workflow](.github/workflows/browser-smoke.yml) runs on pull
 requests, pushes to `main`, and manual dispatch. It selects the highest numeric
 `DayN` directory, checks its lessons against the effective `study-state.json.track_changes` policy
-(five tracks through Day10, seven from Day11), including Markdown companions, and runs its existing
+(five tracks through Day10, seven through Day60, one from Day61), including Markdown companions, and runs its existing
 `verify.cjs` when present. A partial newest bundle fails instead of silently
 testing an older day.
 
@@ -86,7 +86,7 @@ what was observed when written and are not rewritten by CI.
 
 To rebuild a reviewed bundle: `python3 scripts/render.py Day1`. New content requires researched lesson data; the renderer is not a content generator. Model simplifications appear inside each lesson.
 
-The lesson approach draws on the [Geoffrey Litt skillpack](https://github.com/Kart-rc/nlah-agent-repo/tree/main/harness/skillpacks/geoffreylitt): intuition before code, small executable worlds, and comprehension checks. The user explicitly requested retaining these learning artifacts. Quiz completion does not block the approved daily generation schedule.
+The lesson approach draws on the [Geoffrey Litt skillpack](https://github.com/Kart-rc/nlah-agent-repo/tree/main/harness/skillpacks/geoffreylitt): intuition before code, small executable worlds, and comprehension checks. The user explicitly requested retaining these learning artifacts. Quiz completion does not block scheduled generation.
 
 ## Follow the code (Days 1–10)
 
@@ -107,7 +107,7 @@ See [TEACHING_UPDATE.md](TEACHING_UPDATE.md) for the revision scope and actual v
 - **CI/CD & GitHub Actions:** one focused daily lesson on building, testing, securing, releasing, or operating delivery pipelines.
 - **APIs & Microservices:** one focused daily lesson on REST/OpenAPI, API evolution, GraphQL, gRPC, service architecture, security, resilience, testing, or observability.
 
-Both use the same plain explanations, visuals, code walkthroughs, and quizzes. Days11–16 total 105 minutes. From Day17 the expanded data engineering lesson brings the total to 120 minutes. The daily generation time remains 6:50 PM America/New_York. Spaced review for each new track begins with its first delivered lesson.
+Both used the same plain explanations, visuals, code walkthroughs, and quizzes. Days11–16 total 105 minutes, and Days17–60 total 120 minutes. Both tracks paused from Day61; their prior review history is preserved.
 
 ## Databricks and Snowflake certification path
 

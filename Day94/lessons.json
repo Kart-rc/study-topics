@@ -1,0 +1,158 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "A lineage pilot is done when an operator can answer the incident question",
+    "goal": "Use one synthetic run to verify that the intended lineage survives transport and is usable by the person handling an incident.",
+    "tag": "Distinguished Engineer · forward-deployed engineering · lineage acceptance",
+    "concept": "<p>A repair shop sends you a message saying your car is ready. If it goes to the wrong customer, the shop's outbox still shows success. What matters is that you can retrieve the right message for your car before you need to leave.</p><p>Lineage has the same trap. A pipeline can finish and emit an event that never arrives, is indexed under the wrong name, or isn't visible to the responder. <strong>Forward-deployed judgment:</strong> start with the user's next decision, then trace backward to the smallest slice that lets them make it. Here the responder needs to distinguish a bad input field from a missing metadata path; an edge identifies an input that influenced an output, not a proven root cause.</p><p>Record the expected run and field relationship independently of the graph. Compare the observed key, edge and time at the endpoint the on-call user actually uses, under that user's role. Preserve separate evidence for emission, receipt and user-visible readback. A correct graph from yesterday cannot pass today's check.</p><p><strong>Foundation/current specification.</strong> OpenLineage's run-cycle documentation describes states and how events for one run share a run ID; a job retry uses a new ID. Its column-lineage facet can describe an input field's influence. The documented Spark HTTP transport sends events to an endpoint; it does not make a transport response proof of a useful readback. These are established mechanisms, not a new release or research claim. The acceptance rule below is an original teaching design.</p>",
+    "example": "<p>An on-call analyst sees a wrong value in <code>settlements.net_cents</code>. For one synthetic Spark job reading staged Kafka input, the fixture expects <code>payments.amount_cents → settlements.net_cents</code> for the current run, labeled <code>run-42</code>. The user sets a toy five-minute readback deadline after completion. At minute two the emitter reports success and the collector acknowledges the event. An endpoint returning only <code>run-41</code> must still fail the acceptance check. Correct the lookup or indexing association, then query again: <code>run-42</code> with the expected edge at minute three passes; at minute seven it misses the deadline.</p><p><strong>Decision to demonstrate:</strong> choose one consumer-visible acceptance test before expanding instrumentation to more jobs. Review its first failure with an operator. Compare time to identify a credible upstream candidate and note whether the operator used the lineage path unaided. Those are pilot outcome measures, not results established by this lesson.</p>",
+    "use_case": {
+      "when": "Use this when a lineage POC emits events but an analyst still cannot answer a real incident question from the operational UI or API.",
+      "example": "Pair with an on-call user on one Spark-on-AWS job. Capture one synthetic execution ID, expected field edge, collector receipt and timed readback using their permissions. Bridge to the synthetic data reliability/RCA capstone: use this same evidence record to show which upstream field the responder would inspect next.",
+      "decision": "Expand beyond this slice only once the user can make the intended decision with evidence. Keep emitter, collector/index and operator owners distinct; assign the first unresolved checkpoint rather than buying broader coverage by default."
+    },
+    "sim": "<style>.evidence-path{display:grid;gap:8px;padding:0;list-style-position:inside}.evidence-path li{background:#edf6ef;color:#17382e;padding:9px;border-left:4px solid #8caa98;border-radius:5px}.evidence-path .gap{background:#ffe6cb;color:#572e10;border-left-color:#bc732c}.lab select{max-width:100%;font:inherit}</style><div id=\"world\"><label>Scenario <select id=\"caseChoice\"><option value=\"stale\">Collector accepts; view is stale</option><option value=\"lost\">Emitted; receipt is missing</option><option value=\"wrong\">Fresh run; wrong field edge</option><option value=\"late\">Correct readback at minute 7</option><option value=\"fixed\">Correct readback at minute 3</option></select></label><div id=\"evidenceWorld\" aria-live=\"polite\"></div></div>",
+    "js": "const expectedRun='run-42', expectedEdge='payments.amount_cents → settlements.net_cents', deadline=5;\nconst cases={stale:[true,'run-41',expectedEdge,2],lost:[false,null,null,null],wrong:[true,'run-42','payments.fee_cents → settlements.net_cents',3],late:[true,'run-42',expectedEdge,7],fixed:[true,'run-42',expectedEdge,3]};\nfunction paintEvidence(){\n const [received,run,edge,minute]=cases[caseChoice.value];\n const reason=!received?'Receipt missing':run!==expectedRun?'Wrong run':edge!==expectedEdge?'Wrong edge':minute>deadline?'Late readback':'Ready for operator';\n const row=(label,body,ok)=>'<li'+(ok?'':' class=\"gap\"')+'><strong>'+label+'</strong>: '+body+'</li>';\n evidenceWorld.innerHTML='<p><strong>'+reason+'</strong> · expected '+expectedRun+' within '+deadline+' min of completion.</p><ol class=\"evidence-path\">'+row('Spark emitter','Reported '+expectedRun,true)+row('Collector',''+(received?'Receipt recorded':'No receipt'),received)+row('Operator readback',run?run+' · '+edge+' · minute '+minute:'No readback',reason==='Ready for operator')+'</ol>';\n}\ncaseChoice.onchange=paintEvidence;paintEvidence();",
+    "practice": "Predict where each scenario first fails. Compare the stale and corrected cases: the collector receipt stays the same, while only one readback answers the operator's question. Try a valid but late result before choosing the fix.",
+    "visual_explanation": "Three numbered checkpoints follow the same run from Spark to collector to readback. The text labels identify the first broken contract; the warning highlight supports rather than replaces the labels.",
+    "boundary": "The browser executes local JavaScript and replays separately run Python snapshots. No Spark, Kafka, OpenLineage, AWS or external UI was exercised. The toy assumes an independent expected edge and an observable receipt, abstracts the indexing path and role configuration, and uses short display labels rather than real UUIDs. A matching edge does not establish causation or broad lineage coverage. Real timeouts, retries, out-of-order events and clock skew require separate checks.",
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "expected = ('run-42', 'payments.amount_cents → settlements.net_cents')\ndeadline = 5\ndef gate(received, run, edge, minute):\n    if not received: return 'Receipt missing'\n    if run != expected[0]: return 'Wrong run'\n    if edge != expected[1]: return 'Wrong edge'\n    return 'Late readback' if minute > deadline else 'Ready for operator'",
+          "note": "Define the operator's acceptance result independently of the observed pipeline."
+        },
+        {
+          "code": "stale = gate(True, 'run-41', expected[1], 2)\nlost = gate(False, None, None, None)",
+          "note": "A good-looking edge for the wrong run fails. Missing receipt is a separate diagnostic."
+        },
+        {
+          "code": "wrong = gate(True, 'run-42', 'payments.fee_cents → settlements.net_cents', 3)\nlate = gate(True, *expected, 7)",
+          "note": "Neither a fast wrong edge nor a late correct readback meets the operator's requirement."
+        },
+        {
+          "code": "fixed = gate(True, *expected, 3)",
+          "note": "Correct run, expected edge and timely readback all agree for this fixture."
+        }
+      ],
+      "expect": {
+        "stale": "Wrong run",
+        "lost": "Receipt missing",
+        "wrong": "Wrong edge",
+        "late": "Late readback",
+        "fixed": "Ready for operator"
+      },
+      "limit": "This trace executes the decision function only. It does not open a network connection or inspect any catalog or production evidence.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "expected": [
+              "run-42",
+              "payments.amount_cents → settlements.net_cents"
+            ],
+            "deadline": 5
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "expected": [
+              "run-42",
+              "payments.amount_cents → settlements.net_cents"
+            ],
+            "deadline": 5,
+            "stale": "Wrong run",
+            "lost": "Receipt missing"
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "expected": [
+              "run-42",
+              "payments.amount_cents → settlements.net_cents"
+            ],
+            "deadline": 5,
+            "stale": "Wrong run",
+            "lost": "Receipt missing",
+            "wrong": "Wrong edge",
+            "late": "Late readback"
+          }
+        },
+        {
+          "step": 3,
+          "state": {
+            "expected": [
+              "run-42",
+              "payments.amount_cents → settlements.net_cents"
+            ],
+            "deadline": 5,
+            "stale": "Wrong run",
+            "lost": "Receipt missing",
+            "wrong": "Wrong edge",
+            "late": "Late readback",
+            "fixed": "Ready for operator"
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "questions": [
+      [
+        "The collector acknowledges run-42; the endpoint shows the expected edge for run-41. What do you report?",
+        [
+          "Pass: edge and receipt are present",
+          "Fail the readback: the returned evidence belongs to another run",
+          "Fail Spark execution: the upstream job necessarily crashed"
+        ],
+        1,
+        "A receipt is not a successful lookup. Investigate run identity and indexing before concluding anything about Spark execution."
+      ],
+      [
+        "Why retrieve the edge with the responder's role?",
+        [
+          "It exercises the consumer's actual visibility and authorization boundary",
+          "It proves the edge is causally responsible",
+          "Operator permissions automatically extend telemetry coverage"
+        ],
+        0,
+        "Admin visibility does not demonstrate that the incident responder can use the evidence. This check does not establish causation."
+      ],
+      [
+        "Which evidence would justify expanding the pilot?",
+        [
+          "More emitted events, even if the responder still uses ad hoc logs",
+          "One matching edge, without a user check",
+          "A representative run plus an operator making the intended upstream investigation decision within an agreed time"
+        ],
+        2,
+        "Instrumented coverage and user adoption are distinct. The pilot also needs evidence that a responder can use the slice."
+      ]
+    ],
+    "written_questions": [
+      "Name one on-call question in the synthetic RCA capstone. What exact run, field relationship, time limit and role would you agree on with its consumer?",
+      "Which checkpoint would you own hands-on, and what before/after evidence would persuade the next team to adopt it?"
+    ],
+    "sources": [
+      [
+        "OpenLineage: The Run Cycle",
+        "https://openlineage.io/docs/spec/run-cycle/",
+        "Primary specification displayed as v1.56.0; run lifecycle and identity"
+      ],
+      [
+        "OpenLineage: Column Level Lineage Dataset Facet",
+        "https://openlineage.io/docs/spec/facets/dataset-facets/column_lineage_facet/",
+        "Primary specification displayed as v1.56.0; field relationships"
+      ],
+      [
+        "OpenLineage: Spark Transport",
+        "https://openlineage.io/docs/integrations/spark/configuration/transport/",
+        "Official documentation displayed as v1.56.0; HTTP transport behavior"
+      ]
+    ],
+    "source_checked_on": "2026-12-29"
+  }
+]
