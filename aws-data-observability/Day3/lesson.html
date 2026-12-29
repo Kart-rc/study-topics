@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Day 3: Data Contracts in Practice · Staff Engineer Track</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #121c2e;
+      --card: #172338;
+      --border: #2a3a57;
+      --text: #e6edf7;
+      --muted: #98abc8;
+      --accent: #38bdf8;
+      --ok: #4ade80;
+      --warn: #facc15;
+      --bad: #f87171;
+      --code-bg: #090f19;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px;
+      background: var(--surface);
+    }
+    .top-nav {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+    .top-nav a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .top-nav a:hover { text-decoration: underline; }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px 80px;
+    }
+    h1 {
+      font-size: 1.85rem;
+      margin: 0 0 10px;
+      line-height: 1.25;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 22px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #1e3a5f;
+      color: #93c5fd;
+      border: 1px solid #2e4a73;
+      margin-right: 6px;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    h3 { font-size: 1.05rem; margin: 16px 0 8px; color: #e2e8f0; }
+    p, li { color: #cbd5e1; }
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+    }
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    details p { margin: 8px 0 0; }
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    select, input[type="range"], button {
+      width: 100%;
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 11px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: #1d4ed8;
+      border-color: #2563eb;
+      color: #fff;
+    }
+    button.secondary {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    button:hover { opacity: 0.92; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric .label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .metric .val {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+    .val.ok { color: var(--ok); }
+    .val.warn { color: var(--warn); }
+    .val.bad { color: var(--bad); }
+    .svg-wrap {
+      background: #0e1726;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .svg-wrap svg { display: block; width: 100%; height: auto; min-width: 620px; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .step-line { padding: 4px 6px; border-radius: 4px; display: block; }
+    .step-line.active { background: #1e3a5f; color: #f8fafc; font-weight: 600; }
+    .rule-pill {
+      display: inline-block;
+      margin: 4px 6px 0 0;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, monospace;
+      background: #143326;
+      color: #86efac;
+      border: 1px solid #166534;
+    }
+    .rule-pill.warn {
+      background: #3b2a1a;
+      color: #fde047;
+      border-color: #854d0e;
+    }
+    .rule-pill.bad {
+      background: #3a1c25;
+      color: #fca5a5;
+      border-color: #7f1d1d;
+    }
+    .quiz-q {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .quiz-q h4 { margin: 0 0 10px; font-size: 0.98rem; color: #f8fafc; }
+    .quiz-opt { display: block; margin: 8px 0; font-size: 0.9rem; cursor: pointer; }
+    .quiz-opt input { margin-right: 8px; }
+    .feedback {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    .feedback.ok { display: block; background: #143326; border: 1px solid #166534; color: #86efac; }
+    .feedback.bad { display: block; background: #3a1c25; border: 1px solid #7f1d1d; color: #fca5a5; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin: 12px 0;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      text-align: left;
+    }
+    th { background: var(--surface); color: var(--accent); }
+  </style>
+</head>
+<body>
+<header>
+  <div class="top-nav">
+    <a href="../index.html">← All Lessons (Hub)</a>
+    <span>Staff Engineer Daily Track · Day 3</span>
+    <a href="./lesson.md">Read Markdown Companion</a>
+  </div>
+</header>
+
+<main>
+  <h1>Day 3: Data Contracts in Practice: Producer-Owned Schemas, Breaking-Change Budgets &amp; CI/CD CDC Gates on AWS</h1>
+  <div class="meta">
+    <span class="pill">staff-judgment</span>
+    <span class="pill">data-observability</span>
+    <span class="pill">cicd-containers</span>
+    <span>Date: 2026-12-28 · 20 min read</span>
+  </div>
+
+  <!-- Section 0: Spaced Repetition -->
+  <section>
+    <h2>0. Spaced Repetition Recall (2 minutes)</h2>
+    <details>
+      <summary>Recall 1 (Day 2): Why does hourly <code>rewrite_data_files()</code> fail to fix Athena query planning timeouts on streaming tables?</summary>
+      <p><code>rewrite_data_files</code> compacts Parquet data files, but leaves thousands of small manifest files uncoalesced in the manifest list. Query planning scales with manifest count, not data size. Staff engineers must schedule <code>CALL system.rewrite_manifests()</code> to coalesce manifests and drop metadata S3 GET bottlenecks.</p>
+    </details>
+    <details>
+      <summary>Recall 2 (Day 1): Why is naive row-level quarantine dangerous for financial reporting pipelines?</summary>
+      <p>Row-level quarantine strips invalid rows so the published table appears syntactically clean, but silently drops aggregate revenue (<code>SUM(amount)</code> drops by 8%), corrupting downstream financial reports. Staff engineers enforce a hard maximum quarantine threshold (e.g. &le; 2%) and fail-closed if breached.</p>
+    </details>
+  </section>
+
+  <!-- Section 1: Incident Hook -->
+  <section>
+    <h2>1. The 2-Minute Incident Hook: "The 4:30 PM Friday Backend PR"</h2>
+    <p>At 4:30 PM on Friday, a backend engineer on the <code>checkout-service</code> team merges a quick PR changing <code>order_total</code> from numeric float (<code>129.50</code>) to formatted currency string (<code>"$129.50"</code>). Backend unit tests pass, and ECS rolls out cleanly.</p>
+    <p>At 7:00 AM on Monday, executive finance dashboards fail with <code>NumberFormatException</code>. Downstream tables are stale by 29 hours, and data engineers spend 5 hours writing emergency hotfixes and backfilling S3.</p>
+    <p><strong>The Staff Engineer Lesson:</strong> Adding downstream alerts in dbt or Lakehouse tables turns data engineers into triage janitors. We must shift schema ownership left to producers using <strong>Data Contracts in CI/CD</strong>, backstopped by runtime ingestion circuit breakers that route alerts directly to the producer's pager.</p>
+  </section>
+
+  <!-- Section 2: Architecture & SVG Diagram -->
+  <section>
+    <h2>2. AWS Mechanism &amp; Architecture: Two-Layer Contract Defense</h2>
+    <p>Staff-level data contracts operate in two complementary layers: <strong>Pre-Merge CI Linter</strong> (prevention) and <strong>Runtime Ingestion Circuit Breaker</strong> (containment).</p>
+    <div class="svg-wrap">
+      <svg viewBox="0 0 740 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+
+        <!-- Producer Tier -->
+        <rect x="10" y="20" width="130" height="75" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+        <text x="75" y="44" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700">Producer Service</text>
+        <text x="75" y="62" text-anchor="middle" fill="#cbd5e1" font-size="10">checkout-service</text>
+        <text x="75" y="78" text-anchor="middle" fill="#94a3b8" font-size="9">contract.yaml in Git</text>
+
+        <line x1="140" y1="57" x2="180" y2="57" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- Layer 1: CI Gate -->
+        <rect x="184" y="20" width="140" height="75" rx="8" fill="#172338" stroke="#a855f7" stroke-width="2"/>
+        <text x="254" y="44" text-anchor="middle" fill="#c084fc" font-size="11" font-weight="700">Layer 1: GitHub CI</text>
+        <text x="254" y="62" text-anchor="middle" fill="#cbd5e1" font-size="10">Contract Linter</text>
+        <text x="254" y="78" text-anchor="middle" fill="#94a3b8" font-size="9">Blocks Breaking PRs</text>
+
+        <line x1="324" y1="57" x2="364" y2="57" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- Ingestion Streaming -->
+        <rect x="368" y="20" width="130" height="75" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+        <text x="433" y="44" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">Amazon MSK</text>
+        <text x="433" y="62" text-anchor="middle" fill="#cbd5e1" font-size="10">Order Events Stream</text>
+        <text x="433" y="78" text-anchor="middle" fill="#94a3b8" font-size="9">Glue Schema Registry</text>
+
+        <line x1="498" y1="57" x2="538" y2="57" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- Layer 2: Ingestion Gateway -->
+        <rect x="542" y="10" width="186" height="95" rx="8" fill="#172338" stroke="#10b981" stroke-width="2"/>
+        <text x="635" y="32" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Layer 2: Ingestion Gateway</text>
+        <text x="635" y="50" text-anchor="middle" fill="#cbd5e1" font-size="10">Lambda / Spark WAP</text>
+        <text x="635" y="68" text-anchor="middle" fill="#94a3b8" font-size="9">Valid &rarr; Iceberg Main</text>
+        <text x="635" y="86" text-anchor="middle" fill="#f87171" font-size="9">Invalid &rarr; S3 DLQ (Breaker)</text>
+
+        <!-- Lower Alert & Attribution Box -->
+        <rect x="10" y="130" width="718" height="75" rx="8" fill="#090f19" stroke="#334155" stroke-width="1.5"/>
+        <text x="24" y="156" fill="#38bdf8" font-size="11" font-weight="700">Attribution &amp; Breaking-Change Budget Policy:</text>
+        <text x="24" y="174" fill="#cbd5e1" font-size="10">&bull; 30-Day Tombstone Rule: Subtractive field drops require @deprecated(removal_deadline) for &ge;30d in Git.</text>
+        <text x="24" y="192" fill="#cbd5e1" font-size="10">&bull; Alert Routing: Ingestion DLQ triggers EventBridge &rarr; PagerDuty routed to PRODUCER team, not data platform!</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- Section 3: Interactive Simulator -->
+  <section>
+    <h2>3. Interactive Failure-Mode &amp; Parameter Simulator</h2>
+    <p>Experiment with pre-merge CI contract evaluation and runtime streaming circuit breakers. Observe how different runtime defense strategies affect published data completeness, corruption, and alert routing.</p>
+
+    <div class="control-grid">
+      <div>
+        <label for="scenarioSelect">Proposed Producer PR Change (CI Linter)</label>
+        <select id="scenarioSelect">
+          <option value="add_optional_field">1. Add Optional Field (Safe / Backward-Compatible)</option>
+          <option value="add_required_field_no_default">2. Add Required Field Without Default (Breaking)</option>
+          <option value="drop_field_unannounced">3. Drop Field Unannounced (Breaking / No Grace)</option>
+          <option value="drop_field_tombstoned_expired">4. Drop Tombstoned Field Post-Grace (Approved Breaking)</option>
+          <option value="type_mutation_float_to_string">5. Type Mutation Float to String (Breaking)</option>
+          <option value="rename_field_without_alias">6. Rename Field Without Alias (Breaking)</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="runtimeModeSelect">Runtime CDC Ingestion Mode</label>
+        <select id="runtimeModeSelect">
+          <option value="staff_circuit_breaker">Staff Contract Circuit Breaker (WAP Fail-Closed)</option>
+          <option value="naive_pass_through">Naive Pass-Through (No Contract Gate)</option>
+          <option value="silent_quarantine">Silent Quarantine (No Rate Threshold)</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="errorRateRange">Corrupted Payloads: <span id="errorRateLabel">8.0%</span></label>
+        <input type="range" id="errorRateRange" min="0" max="25" step="1" value="8" />
+      </div>
+
+      <div>
+        <label for="thresholdRange">Quarantine Threshold: <span id="thresholdLabel">2.0%</span></label>
+        <input type="range" id="thresholdRange" min="0.5" max="5.0" step="0.5" value="2.0" />
+      </div>
+    </div>
+
+    <!-- Metrics Readout -->
+    <div class="metrics" id="metricsBox"></div>
+
+    <!-- Live SVG State Diagram -->
+    <div class="svg-wrap" id="diagramBox"></div>
+
+    <!-- Rule badges -->
+    <div id="rulesBox" style="margin: 12px 0;"></div>
+
+    <!-- Explanation Box -->
+    <div id="explanationBox" style="background: var(--surface); padding: 12px 14px; border-radius: 8px; font-size: 0.9rem; color: #cbd5e1; border: 1px solid var(--border);"></div>
+  </section>
+
+  <!-- Section 4: Step-by-Step Code Walkthrough -->
+  <section>
+    <h2>4. Step-by-Step Code Walkthrough</h2>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <span id="stepCounter" style="font-weight: 600; color: var(--accent);">Step 1 of 5</span>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" id="prevStep" class="secondary" style="width: auto; padding: 6px 12px;">← Prev</button>
+        <button type="button" id="nextStep" style="width: auto; padding: 6px 12px;">Next →</button>
+        <button type="button" id="resetStep" class="secondary" style="width: auto; padding: 6px 12px;">Reset</button>
+      </div>
+    </div>
+    <pre><code id="codeTrace"></code></pre>
+    <div id="traceState" style="margin-top: 10px; font-size: 0.92rem; color: #cbd5e1; background: var(--surface); padding: 10px; border-radius: 6px; border: 1px solid var(--border);"></div>
+  </section>
+
+  <!-- Section 5: Staff Tradeoffs -->
+  <section>
+    <h2>5. Staff Engineer Tradeoffs &amp; RFC Judgment (4 minutes)</h2>
+    <h3>1. Automated Guardrails vs. Governance Bottlenecks</h3>
+    <p>Manual data governance committees destroy developer velocity and incentivize shadow pipelines. Staff engineers implement <strong>declarative contracts as code</strong> in Git / AWS Glue Schema Registry, verified in 30 seconds inside existing GitHub Actions PR workflows.</p>
+
+    <h3>2. Who Owns the Dead-Letter Queue (DLQ)?</h3>
+    <p>If the data platform team owns the DLQ, data engineers spend 40% of their time triaging upstream microservice payload bugs. <strong>Staff Rule: The producer owns the DLQ.</strong> EventBridge routes DLQ metric alarms directly to the producer team's PagerDuty schedule.</p>
+
+    <h3>3. The Expand-Contract (Dual-Write) Migration Standard</h3>
+    <p>Field renames (e.g. <code>customer_id</code> &rarr; <code>account_uuid</code>) must follow an explicit 3-phase migration: <strong>Expand</strong> (producer writes both fields; contract marks old field deprecated), <strong>Migrate</strong> (consumers switch queries), and <strong>Contract</strong> (producer removes old field only after CloudTrail/query telemetry verifies zero reads for 30 days).</p>
+  </section>
+
+  <!-- Section 6: Interactive Scenario Quiz -->
+  <section>
+    <h2>6. Staff Readiness Check (3 minutes)</h2>
+    <p>Test your understanding across root causes, deprecation lifecycle, and runtime circuit breakers.</p>
+
+    <div class="quiz-q">
+      <h4>Q0 (Spaced Review - Day 2): An Iceberg table has hourly <code>rewrite_data_files()</code>, but Athena queries still experience 10+ second planning latencies and S3 503 SlowDown errors under concurrency. Why?</h4>
+      <label class="quiz-opt"><input type="radio" name="q0" value="0"> Athena query planning scales with manifest file count, not data file size. <code>rewrite_data_files</code> compacts data files but leaves thousands of micro-batch manifests uncoalesced; schedule <code>rewrite_manifests()</code>.</label>
+      <label class="quiz-opt"><input type="radio" name="q0" value="1"> The S3 bucket is missing SSE-KMS encryption, causing S3 to throttle unauthenticated metadata queries.</label>
+      <label class="quiz-opt"><input type="radio" name="q0" value="2"> The Spark job needs to increase shuffle partitions to 2,000 to split Parquet files across more nodes.</label>
+      <div id="fb0" class="feedback"></div>
+    </div>
+
+    <div class="quiz-q">
+      <h4>Q1 (Shift-Left CI): A checkout engineering team wants to rename <code>user_id</code> to <code>account_uuid</code> in order events. In the past, this paged data engineers at 3 AM. How should a Staff Engineer prevent this?</h4>
+      <label class="quiz-opt"><input type="radio" name="q1" value="0"> Require all backend PRs to be manually reviewed by the data platform tech lead in Jira before merge.</label>
+      <label class="quiz-opt"><input type="radio" name="q1" value="1"> Implement producer-owned data contracts in Git / Glue Schema Registry; run an automated compatibility linter in the producer's GitHub Actions CI pipeline that fails the PR if breaking changes lack an active deprecation grace period.</label>
+      <label class="quiz-opt"><input type="radio" name="q1" value="2"> Catch the change using Great Expectations in the lakehouse Bronze table after ingestion and silently discard non-matching events.</label>
+      <div id="fb1" class="feedback"></div>
+    </div>
+
+    <div class="quiz-q">
+      <h4>Q2 (Deprecation Lifecycle): A product team needs to deprecate <code>billing_zip_code</code>. Downstream, 14 dbt models and 3 executive dashboards query this column. What is the Staff-level deprecation protocol?</h4>
+      <label class="quiz-opt"><input type="radio" name="q2" value="0"> Delete the field immediately in the upstream database migration and let consumers fix their queries when they break.</label>
+      <label class="quiz-opt"><input type="radio" name="q2" value="1"> Tombstone the field in the data contract with <code>@deprecated(removal_date="YYYY-MM-DD")</code>, notify registered downstream owners, monitor downstream query access via Athena access logs, and only drop the field in CI once consumer usage hits zero post-deadline.</label>
+      <label class="quiz-opt"><input type="radio" name="q2" value="2"> Duplicate the entire Kafka topic into <code>orders_v2</code> and maintain both topics indefinitely with parallel ingestion jobs.</label>
+      <div id="fb2" class="feedback"></div>
+    </div>
+
+    <div class="quiz-q">
+      <h4>Q3 (Runtime Circuit Breakers): An upstream microservice runs a rogue script that mutates <code>unit_price</code> from numeric cents (<code>1999</code>) to formatted strings (<code>"$19.99"</code>), bypassing PR CI. How should the ingestion circuit breaker react?</h4>
+      <label class="quiz-opt"><input type="radio" name="q3" value="0"> Ingest all records into the Bronze table anyway; let downstream analytical models handle string-to-float casting with <code>TRY_CAST</code>.</label>
+      <label class="quiz-opt"><input type="radio" name="q3" value="1"> Silently drop the invalid string records into a Dead-Letter Queue (DLQ) so the primary pipeline continues running without interruption.</label>
+      <label class="quiz-opt"><input type="radio" name="q3" value="2"> Route corrupted records to a Dead-Letter S3 prefix with producer error metadata, calculate the quarantine rate, and because it breaches the 2% threshold, trip the circuit breaker (fail-closed via WAP branch drop) and page the producer service on-call engineer.</label>
+      <div id="fb3" class="feedback"></div>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: center; margin-top: 14px;">
+      <button type="button" id="gradeBtn" style="width: auto; padding: 8px 18px;">Check Predictions</button>
+      <button type="button" id="resetQuizBtn" class="secondary" style="width: auto; padding: 8px 14px;">Reset Quiz</button>
+      <span id="scoreReadout" style="font-weight: 700; color: var(--accent); margin-left: 10px;"></span>
+    </div>
+  </section>
+
+  <!-- Section 7: Staff RFC Prompt -->
+  <section>
+    <h2>7. Staff RFC Mini-Prompt (Optional Reflection)</h2>
+    <blockquote style="border-left: 4px solid var(--accent); padding-left: 14px; margin: 0; color: #cbd5e1;">
+      <strong>Context:</strong> Your organization operates 80 microservices writing to Amazon MSK and 450 downstream analytical pipelines on AWS S3 / Iceberg / Athena. You are tasked with drafting the enterprise Data Contract standard.<br><br>
+      <strong>Challenge:</strong> Draft a 3-bullet Staff Architectural RFC addressing:
+      <ol>
+        <li><strong>Contract Specification &amp; Storage:</strong> Where does the contract live, how is it versioned (SemVer), and how do producer CI pipelines validate it against AWS Glue Schema Registry?</li>
+        <li><strong>Breaking-Change Budget &amp; Deprecation Lifecycle:</strong> How do you balance producer delivery speed against consumer stability (tombstoning, SLA grace windows, and automated downstream owner notifications)?</li>
+        <li><strong>Runtime Defense &amp; Attribution:</strong> When an uncontracted breaking change arrives at runtime (e.g. direct DB alter), how does the ingestion tier fail safely and route pages to producers rather than data engineers?</li>
+      </ol>
+    </blockquote>
+  </section>
+</main>
+
+<script>
+// Exact simulation parity with example.py
+const PR_SCENARIOS = {
+  add_optional_field: {
+    scenarioId: 'add_optional_field',
+    title: 'Add Optional Field',
+    changeType: 'ADD_FIELD',
+    targetField: 'delivery_notes',
+    newDataType: 'string',
+    newNullable: true,
+    hasDefault: true,
+    isTombstoned: false,
+    daysSinceDeprecation: 0,
+    blastRadiusServices: []
+  },
+  add_required_field_no_default: {
+    scenarioId: 'add_required_field_no_default',
+    title: 'Add Required Field Without Default',
+    changeType: 'ADD_FIELD',
+    targetField: 'tax_identifier',
+    newDataType: 'string',
+    newNullable: false,
+    hasDefault: false,
+    isTombstoned: false,
+    daysSinceDeprecation: 0,
+    blastRadiusServices: ['finance_reconciliation', 'tax_dbt_model', 'fraud_inference_v2']
+  },
+  drop_field_unannounced: {
+    scenarioId: 'drop_field_unannounced',
+    title: 'Drop Field Unannounced',
+    changeType: 'DROP_FIELD',
+    targetField: 'billing_country',
+    newDataType: null,
+    newNullable: null,
+    hasDefault: false,
+    isTombstoned: false,
+    daysSinceDeprecation: 0,
+    blastRadiusServices: ['finance_reconciliation', 'tax_dbt_model']
+  },
+  drop_field_tombstoned_expired: {
+    scenarioId: 'drop_field_tombstoned_expired',
+    title: 'Drop Tombstoned Field Post-Grace',
+    changeType: 'DROP_FIELD',
+    targetField: 'legacy_promo_code',
+    newDataType: null,
+    newNullable: null,
+    hasDefault: false,
+    isTombstoned: true,
+    daysSinceDeprecation: 45,
+    blastRadiusServices: []
+  },
+  type_mutation_float_to_string: {
+    scenarioId: 'type_mutation_float_to_string',
+    title: 'Type Mutation Float to String',
+    changeType: 'MUTATE_TYPE',
+    targetField: 'order_total',
+    newDataType: 'string',
+    newNullable: false,
+    hasDefault: false,
+    isTombstoned: false,
+    daysSinceDeprecation: 0,
+    blastRadiusServices: ['finance_reconciliation', 'tax_dbt_model', 'fraud_inference_v2', 'executive_arr_dashboard']
+  },
+  rename_field_without_alias: {
+    scenarioId: 'rename_field_without_alias',
+    title: 'Rename Field Without Dual-Write Alias',
+    changeType: 'RENAME_FIELD',
+    targetField: 'customer_id',
+    newDataType: 'string',
+    newNullable: false,
+    hasDefault: false,
+    isTombstoned: false,
+    daysSinceDeprecation: 0,
+    blastRadiusServices: ['finance_reconciliation', 'fraud_inference_v2', 'executive_arr_dashboard']
+  }
+};
+
+function evaluatePrGate(scenarioId) {
+  const scenario = PR_SCENARIOS[scenarioId];
+  const violations = [];
+
+  if (scenario.changeType === 'ADD_FIELD') {
+    if (!scenario.newNullable && !scenario.hasDefault) {
+      violations.push(`Required field '${scenario.targetField}' added without default value (breaks backward compatibility)`);
+    }
+  } else if (scenario.changeType === 'DROP_FIELD') {
+    if (!scenario.isTombstoned) {
+      violations.push(`Field '${scenario.targetField}' dropped without 30-day deprecation grace window`);
+    } else if (scenario.daysSinceDeprecation < 30) {
+      violations.push(`Field '${scenario.targetField}' has only been tombstoned for ${scenario.daysSinceDeprecation}d (SLA requires 30d grace window)`);
+    }
+  } else if (scenario.changeType === 'MUTATE_TYPE') {
+    violations.push(`Type mismatch on '${scenario.targetField}': expected float, received string`);
+  } else if (scenario.changeType === 'RENAME_FIELD') {
+    violations.push(`Field '${scenario.targetField}' removed; new field missing backward-compatible alias`);
+  }
+
+  const isCompatible = violations.length === 0;
+  return {
+    scenarioId,
+    ciDecision: isCompatible ? 'PASS' : 'REJECT',
+    isBackwardCompatible: isCompatible,
+    violations,
+    blastRadiusServices: scenario.blastRadiusServices,
+    requiresProducerAction: !isCompatible
+  };
+}
+
+function runStreamSimulation(runtimeMode, errorRatePct, thresholdPct, totalRecords = 10000) {
+  errorRatePct = Number(errorRatePct);
+  thresholdPct = Number(thresholdPct);
+  const corruptedRecords = Math.round(totalRecords * (errorRatePct / 100.0));
+  const cleanRecords = totalRecords - corruptedRecords;
+
+  let recordsQuarantined = 0;
+  let recordsPublished = totalRecords;
+  let quarantineRatePct = 0.0;
+  let circuitBreakerTripped = false;
+  let lakehouseCorrupted = false;
+  let completenessPct = 100.0;
+  let downstreamStatus = 'HEALTHY';
+  let alertTarget = 'none';
+  let estimatedMttrMinutes = 0;
+  let businessImpact = 'Normal: Clean ingestion';
+
+  if (runtimeMode === 'naive_pass_through') {
+    recordsQuarantined = 0;
+    recordsPublished = totalRecords;
+    quarantineRatePct = 0.0;
+    circuitBreakerTripped = false;
+    lakehouseCorrupted = errorRatePct > 0.0;
+    completenessPct = 100.0;
+    downstreamStatus = errorRatePct > 0.0 ? 'FATAL_PIPELINE_CRASH' : 'HEALTHY';
+    alertTarget = errorRatePct > 0.0 ? 'data_platform_oncall' : 'none';
+    estimatedMttrMinutes = errorRatePct > 0.0 ? 240 : 0;
+    businessImpact = errorRatePct > 0.0
+      ? 'Critical: Downstream dbt models fail on parse; financial reports blocked; 4h recovery'
+      : 'Normal: Clean ingestion';
+
+  } else if (runtimeMode === 'silent_quarantine') {
+    recordsQuarantined = corruptedRecords;
+    recordsPublished = cleanRecords;
+    quarantineRatePct = Number(errorRatePct.toFixed(1));
+    circuitBreakerTripped = false;
+    lakehouseCorrupted = false;
+    completenessPct = Number(((cleanRecords / totalRecords) * 100.0).toFixed(1));
+    downstreamStatus = errorRatePct > 0.0 ? 'SILENT_DATA_CORRUPTION' : 'HEALTHY';
+    alertTarget = 'none';
+    estimatedMttrMinutes = errorRatePct > 0.0 ? 720 : 0;
+    const dollarsLost = (corruptedRecords * 125).toLocaleString();
+    businessImpact = errorRatePct > 0.0
+      ? `Silent data corruption: Lakehouse queries succeed but understate revenue by $${dollarsLost} USD!`
+      : 'Normal: Clean ingestion';
+
+  } else if (runtimeMode === 'staff_circuit_breaker') {
+    recordsQuarantined = corruptedRecords;
+    quarantineRatePct = Number(errorRatePct.toFixed(1));
+    circuitBreakerTripped = errorRatePct > thresholdPct;
+    lakehouseCorrupted = false;
+
+    if (circuitBreakerTripped) {
+      recordsPublished = 0;
+      completenessPct = 0.0;
+      downstreamStatus = 'BLOCKED_FAIL_CLOSED';
+      alertTarget = 'producer_service_oncall';
+      estimatedMttrMinutes = 15;
+      businessImpact = 'Protected: Pipeline fails closed; producer paged immediately with contract violation diff; 15m rollback';
+    } else {
+      recordsPublished = cleanRecords;
+      completenessPct = Number(((cleanRecords / totalRecords) * 100.0).toFixed(1));
+      downstreamStatus = errorRatePct > 0.0 ? 'PARTIAL_DEGRADED' : 'HEALTHY';
+      alertTarget = errorRatePct > 0.0 ? 'producer_slack_warning' : 'none';
+      estimatedMttrMinutes = errorRatePct > 0.0 ? 30 : 0;
+      businessImpact = errorRatePct > 0.0
+        ? `Tolerable quarantine (${quarantineRatePct}% <= ${thresholdPct}% threshold); warning sent to producer`
+        : 'Normal: Clean ingestion';
+    }
+  }
+
+  return {
+    runtimeMode,
+    totalRecords,
+    corruptedRecords,
+    cleanRecords,
+    errorRatePct,
+    quarantineThresholdPct: thresholdPct,
+    recordsQuarantined,
+    recordsPublished,
+    quarantineRatePct,
+    circuitBreakerTripped,
+    downstreamStatus,
+    lakehouseCorrupted,
+    completenessPct,
+    alertTarget,
+    estimatedMttrMinutes,
+    businessImpact
+  };
+}
+
+// Unified runner for verify.cjs parity
+function runSimulation(scenarioId, runtimeMode, errorRatePct, thresholdPct = 2.0) {
+  const pr = evaluatePrGate(scenarioId);
+  const stream = runStreamSimulation(runtimeMode, errorRatePct, thresholdPct);
+  return { ...pr, ...stream };
+}
+
+function renderDiagram(res) {
+  const isCiPass = res.ciDecision === 'PASS';
+  const ciColor = isCiPass ? '#4ade80' : '#f87171';
+  const ciText = isCiPass ? 'PASS (Clean)' : 'REJECT (Breaking)';
+
+  const isBreakerTripped = res.circuitBreakerTripped;
+  const breakerColor = isBreakerTripped ? '#f87171' : (res.recordsQuarantined > 0 ? '#facc15' : '#4ade80');
+  const breakerText = isBreakerTripped ? 'TRIPPED (Fail-Closed)' : (res.recordsQuarantined > 0 ? 'TOLERABLE' : 'HEALTHY');
+
+  let alertBadgeColor = '#38bdf8';
+  let alertBadgeText = 'None';
+  if (res.alertTarget === 'producer_service_oncall') {
+    alertBadgeColor = '#f87171';
+    alertBadgeText = 'P1 Page &rarr; #team-checkout';
+  } else if (res.alertTarget === 'data_platform_oncall') {
+    alertBadgeColor = '#f87171';
+    alertBadgeText = 'P1 Page &rarr; Data Team (WRONG)';
+  } else if (res.alertTarget === 'producer_slack_warning') {
+    alertBadgeColor = '#facc15';
+    alertBadgeText = 'Warning &rarr; #team-checkout';
+  }
+
+  return `
+  <svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg">
+    <!-- CI Gate Box -->
+    <rect x="10" y="15" width="160" height="70" rx="8" fill="#172338" stroke="${ciColor}" stroke-width="2"/>
+    <text x="90" y="38" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Pre-Merge CI Gate</text>
+    <text x="90" y="56" text-anchor="middle" fill="${ciColor}" font-size="12" font-weight="700">${ciText}</text>
+    <text x="90" y="72" text-anchor="middle" fill="#94a3b8" font-size="10">${res.violations.length} Violations</text>
+
+    <!-- Arrow -->
+    <line x1="170" y1="50" x2="210" y2="50" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Ingestion Gateway Box -->
+    <rect x="214" y="15" width="160" height="70" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+    <text x="294" y="38" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Ingestion Gateway</text>
+    <text x="294" y="56" text-anchor="middle" fill="#38bdf8" font-size="11">${res.totalRecords.toLocaleString()} Events</text>
+    <text x="294" y="72" text-anchor="middle" fill="#94a3b8" font-size="10">${res.errorRatePct}% Corrupted Input</text>
+
+    <!-- Arrow -->
+    <line x1="374" y1="50" x2="414" y2="50" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Circuit Breaker Box -->
+    <rect x="418" y="15" width="150" height="70" rx="8" fill="#172338" stroke="${breakerColor}" stroke-width="2"/>
+    <text x="493" y="38" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Circuit Breaker</text>
+    <text x="493" y="56" text-anchor="middle" fill="${breakerColor}" font-size="11" font-weight="700">${breakerText}</text>
+    <text x="493" y="72" text-anchor="middle" fill="#94a3b8" font-size="10">Quarantine: ${res.quarantineRatePct}% / ${res.quarantineThresholdPct}%</text>
+
+    <!-- Arrow -->
+    <line x1="568" y1="50" x2="600" y2="50" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Lakehouse Publication Box -->
+    <rect x="604" y="15" width="106" height="70" rx="8" fill="#1e293b" stroke="${res.lakehouseCorrupted ? '#f87171' : (res.recordsPublished > 0 ? '#4ade80' : '#94a3b8')}" stroke-width="2"/>
+    <text x="657" y="38" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Iceberg Main</text>
+    <text x="657" y="56" text-anchor="middle" fill="${res.recordsPublished > 0 ? '#4ade80' : '#f87171'}" font-size="11" font-weight="700">${res.recordsPublished.toLocaleString()}</text>
+    <text x="657" y="72" text-anchor="middle" fill="#94a3b8" font-size="10">${res.completenessPct}% Complete</text>
+
+    <!-- Bottom Alert Status Bar -->
+    <rect x="10" y="105" width="700" height="60" rx="8" fill="#090f19" stroke="#2a3a57" stroke-width="1.5"/>
+    <text x="24" y="128" fill="#94a3b8" font-size="11">Alert Target &amp; Attribution:</text>
+    <text x="190" y="128" fill="${alertBadgeColor}" font-size="12" font-weight="700">${res.alertTarget} (${res.estimatedMttrMinutes}m MTTR)</text>
+    <text x="24" y="148" fill="#94a3b8" font-size="11">Downstream Impact:</text>
+    <text x="190" y="148" fill="#cbd5e1" font-size="11">${res.businessImpact}</text>
+  </svg>`;
+}
+
+function updateSim() {
+  const scenarioId = document.getElementById('scenarioSelect').value;
+  const runtimeMode = document.getElementById('runtimeModeSelect').value;
+  const errorRate = parseFloat(document.getElementById('errorRateRange').value);
+  const threshold = parseFloat(document.getElementById('thresholdRange').value);
+
+  document.getElementById('errorRateLabel').textContent = `${errorRate.toFixed(1)}%`;
+  document.getElementById('thresholdLabel').textContent = `${threshold.toFixed(1)}%`;
+
+  const res = runSimulation(scenarioId, runtimeMode, errorRate, threshold);
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric"><div class="label">CI Gate Decision</div><div class="val ${res.ciDecision === 'PASS' ? 'ok' : 'bad'}">${res.ciDecision}</div></div>
+    <div class="metric"><div class="label">Published Records</div><div class="val ${res.recordsPublished > 0 ? (res.lakehouseCorrupted ? 'bad' : 'ok') : 'warn'}">${res.recordsPublished.toLocaleString()}</div></div>
+    <div class="metric"><div class="label">Quarantined (DLQ)</div><div class="val ${res.recordsQuarantined > 0 ? 'warn' : 'ok'}">${res.recordsQuarantined.toLocaleString()} (${res.quarantineRatePct}%)</div></div>
+    <div class="metric"><div class="label">Circuit Breaker</div><div class="val ${res.circuitBreakerTripped ? 'bad' : 'ok'}">${res.circuitBreakerTripped ? 'TRIPPED' : 'NORMAL'}</div></div>
+    <div class="metric"><div class="label">Downstream Status</div><div class="val ${res.downstreamStatus === 'HEALTHY' ? 'ok' : 'bad'}">${res.downstreamStatus}</div></div>
+    <div class="metric"><div class="label">Est. MTTR</div><div class="val ${res.estimatedMttrMinutes <= 15 ? 'ok' : 'bad'}">${res.estimatedMttrMinutes} min</div></div>
+  `;
+
+  document.getElementById('diagramBox').innerHTML = renderDiagram(res);
+
+  let pills = '';
+  if (res.ciDecision === 'REJECT') {
+    pills += `<span class="rule-pill bad">CI PR BLOCKED: ${res.violations[0]}</span>`;
+    pills += `<span class="rule-pill warn">BLAST RADIUS: ${res.blastRadiusServices.join(', ')}</span>`;
+  } else {
+    pills += `<span class="rule-pill">CI PR COMPATIBLE: ZERO BREAKING CHANGES</span>`;
+  }
+
+  if (res.circuitBreakerTripped) {
+    pills += `<span class="rule-pill bad">RUNTIME BREAKER TRIPPED: QUARANTINE ${res.quarantineRatePct}% &gt; ${res.quarantineThresholdPct}%</span>`;
+  } else if (res.runtimeMode === 'silent_quarantine' && res.errorRatePct > 0) {
+    pills += `<span class="rule-pill warn">WARNING: SILENT REVENUE UNDERCOUNT ACTIVE</span>`;
+  } else if (res.lakehouseCorrupted) {
+    pills += `<span class="rule-pill bad">CRITICAL: LAKEHOUSE CORRUPTED WITH BAD RECORDS</span>`;
+  }
+  document.getElementById('rulesBox').innerHTML = pills;
+
+  let note = '';
+  if (res.runtimeMode === 'naive_pass_through') {
+    note = 'NAIVE PASS-THROUGH: All incoming payloads land in Iceberg Bronze. When 8% of records contain bad types, downstream dbt/Spark jobs crash with fatal parse errors. The on-call data engineer gets paged for an upstream microservice defect, spending 4 hours backfilling.';
+  } else if (res.runtimeMode === 'silent_quarantine') {
+    note = 'THE SILENT QUARANTINE TRAP: Bad records are quietly filtered into S3 without breaking the pipeline. But because there is no quarantine rate bound or circuit breaker, downstream reports run cleanly while silently missing $100,000+ in revenue! No one is alerted until CFO escalates days later.';
+  } else {
+    note = 'STAFF CONTRACT CIRCUIT BREAKER: Ingestion validates incoming records against the contract hash. If quarantine exceeds the 2% threshold, the Iceberg WAP branch is dropped (zero corrupted or partial records publish). An automated P1 page routes directly to the producer microservice team with a 15-minute rollback path.';
+  }
+  document.getElementById('explanationBox').textContent = note;
+}
+
+const TRACE_STEPS = [
+  { line: 0, code: '1. Producer PR: checkout-service updates contract.yaml & entity models', state: 'Producer initiates PR. contract.yaml defines fields, nullability, deprecation tombstone dates, and downstream consumer dependencies.' },
+  { line: 1, code: '2. GitHub Actions CI: contract-cli check --target-branch origin/main', state: 'CI evaluates schema diff against AWS Glue Schema Registry. If a non-deprecated field was dropped or type mutated, CI fails and lists broken downstream services.' },
+  { line: 2, code: '3. Breaking Change Protocol: 30-day tombstone grace window', state: 'Subtractive changes must be marked @deprecated for >=30 days. CI bot files migration tickets for consumers; field can only be deleted once query access drops to 0.' },
+  { line: 3, code: '4. Runtime Ingestion Gateway: Validate events against registered contract', state: 'Streaming Lambda / Spark parses micro-batch events. Valid events route to Iceberg WAP branch; invalid events route to S3 DLQ with producer commit metadata.' },
+  { line: 4, code: '5. WAP Circuit Breaker: Evaluate quarantine rate vs max_quarantine_pct', state: 'If quarantine_rate <= 2%, WAP branch merges to main. If > 2%, branch is dropped (fail-closed) and EventBridge pages producer on-call rotation!' }
+];
+let currentStep = 0;
+
+function renderTrace() {
+  document.getElementById('stepCounter').textContent = `Step ${currentStep + 1} of ${TRACE_STEPS.length}`;
+  document.getElementById('codeTrace').innerHTML = TRACE_STEPS.map((st, idx) =>
+    `<span class="step-line ${idx === currentStep ? 'active' : ''}">${st.code}</span>`
+  ).join('');
+  document.getElementById('traceState').textContent = 'State: ' + TRACE_STEPS[currentStep].state;
+}
+
+const ANSWERS = [
+  { correct: 0, ok: 'Correct! Query planning time in Iceberg scales with manifest file count, not data file size. rewrite_data_files only compacts Parquet files; rewrite_manifests coalesces manifests.', bad: 'Not quite. rewrite_data_files does not coalesce manifest files. You must run rewrite_manifests to fix query planning.' },
+  { correct: 1, ok: 'Correct! Shift left: Contracts as code evaluated in producer CI pipelines catch breaking changes before merge.', bad: 'Not quite. Manual Jira approvals create bottlenecks. Enforce contracts in producer GitHub Actions CI.' },
+  { correct: 1, ok: 'Correct! Safe schema evolution requires a structured deprecation lifecycle: tombstoning, automated consumer notifications, access log verification, and verified zero usage before removal.', bad: 'Not quite. Immediate drops break production; duplicating Kafka topics doubles cloud costs and complexity.' },
+  { correct: 2, ok: 'Correct! Fail closed: When a breaking schema change corrupts a stream, fail-closed via WAP preserves data integrity and routes the page to the team that introduced the defect.', bad: 'Not quite. Silently dropping causes severe revenue loss; naive pass-through corrupts the lakehouse.' }
+];
+
+function gradeQuiz() {
+  let score = 0;
+  let answered = 0;
+  ANSWERS.forEach((ans, idx) => {
+    const sel = document.querySelector(`input[name="q${idx}"]:checked`);
+    const fb = document.getElementById(`fb${idx}`);
+    if (!sel) {
+      fb.className = 'feedback bad';
+      fb.textContent = 'Select an option to check your prediction.';
+      return;
+    }
+    answered++;
+    const isOk = Number(sel.value) === ans.correct;
+    if (isOk) score++;
+    fb.className = 'feedback ' + (isOk ? 'ok' : 'bad');
+    fb.textContent = isOk ? ans.ok : ans.bad;
+  });
+  document.getElementById('scoreReadout').textContent = `Score: ${score} / ${ANSWERS.length} (${answered}/${ANSWERS.length} answered)`;
+  try {
+    localStorage.setItem('aws-data-obs-day3', JSON.stringify({ score, ts: new Date().toISOString() }));
+  } catch (_) {}
+}
+
+document.getElementById('scenarioSelect').addEventListener('change', updateSim);
+document.getElementById('runtimeModeSelect').addEventListener('change', updateSim);
+document.getElementById('errorRateRange').addEventListener('input', updateSim);
+document.getElementById('thresholdRange').addEventListener('input', updateSim);
+document.getElementById('prevStep').addEventListener('click', () => { currentStep = Math.max(0, currentStep - 1); renderTrace(); });
+document.getElementById('nextStep').addEventListener('click', () => { currentStep = Math.min(TRACE_STEPS.length - 1, currentStep + 1); renderTrace(); });
+document.getElementById('resetStep').addEventListener('click', () => { currentStep = 0; renderTrace(); });
+document.getElementById('gradeBtn').addEventListener('click', gradeQuiz);
+document.getElementById('resetQuizBtn').addEventListener('click', () => {
+  document.querySelectorAll('input[type="radio"]').forEach(el => { el.checked = false; });
+  document.querySelectorAll('.feedback').forEach(el => { el.className = 'feedback'; el.textContent = ''; });
+  document.getElementById('scoreReadout').textContent = '';
+});
+
+updateSim();
+renderTrace();
+</script>
+</body>
+</html>
