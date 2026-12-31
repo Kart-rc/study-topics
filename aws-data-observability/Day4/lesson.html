@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Day 4: CloudWatch EMF &amp; High-Cardinality Cost Traps · Staff Engineer Track</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #121c2e;
+      --card: #172338;
+      --border: #2a3a57;
+      --text: #e6edf7;
+      --muted: #98abc8;
+      --accent: #38bdf8;
+      --ok: #4ade80;
+      --warn: #facc15;
+      --bad: #f87171;
+      --code-bg: #090f19;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px;
+      background: var(--surface);
+    }
+    .top-nav {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+    .top-nav a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .top-nav a:hover { text-decoration: underline; }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px 80px;
+    }
+    h1 {
+      font-size: 1.85rem;
+      margin: 0 0 10px;
+      line-height: 1.25;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 22px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #1e3a5f;
+      color: #93c5fd;
+      border: 1px solid #2e4a73;
+      margin-right: 6px;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    h3 { font-size: 1.05rem; margin: 16px 0 8px; color: #e2e8f0; }
+    p, li { color: #cbd5e1; }
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+    }
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    details p { margin: 8px 0 0; }
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    select, input[type="range"], button {
+      width: 100%;
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 11px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: #1d4ed8;
+      border-color: #2563eb;
+      color: #fff;
+    }
+    button.secondary {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    button:hover { opacity: 0.92; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric .label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .metric .val {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+    .val.ok { color: var(--ok); }
+    .val.warn { color: var(--warn); }
+    .val.bad { color: var(--bad); }
+    .svg-wrap {
+      background: #0e1726;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .svg-wrap svg { display: block; width: 100%; height: auto; min-width: 640px; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .step-line { padding: 4px 6px; border-radius: 4px; display: block; }
+    .step-line.active { background: #1e3a5f; color: #f8fafc; font-weight: 600; }
+    .rule-pill {
+      display: inline-block;
+      margin: 4px 6px 0 0;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, monospace;
+      background: #143326;
+      color: #86efac;
+      border: 1px solid #166534;
+    }
+    .rule-pill.warn {
+      background: #3b2a1a;
+      color: #fde047;
+      border-color: #854d0e;
+    }
+    .rule-pill.bad {
+      background: #3a1c25;
+      color: #fca5a5;
+      border-color: #7f1d1d;
+    }
+    .quiz-q {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .quiz-q h4 { margin: 0 0 10px; font-size: 0.98rem; color: #f8fafc; }
+    .quiz-opt { display: block; margin: 8px 0; font-size: 0.9rem; cursor: pointer; }
+    .quiz-opt input { margin-right: 8px; }
+    .feedback {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    .feedback.ok { display: block; background: #143326; border: 1px solid #166534; color: #86efac; }
+    .feedback.bad { display: block; background: #3a1c25; border: 1px solid #7f1d1d; color: #fca5a5; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin: 12px 0;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      text-align: left;
+    }
+    th { background: var(--surface); color: var(--accent); }
+  </style>
+</head>
+<body>
+<header>
+  <div class="top-nav">
+    <a href="../index.html">← All Lessons (Hub)</a>
+    <span>Staff Engineer Daily Track · Day 4</span>
+    <a href="./lesson.md">Read Markdown Companion</a>
+  </div>
+</header>
+
+<main>
+  <h1>Day 4: CloudWatch Embedded Metric Format (EMF) &amp; High-Cardinality Cost Traps: Zero-Latency Logs-to-Metrics Architecture for AWS Data Pipelines</h1>
+  <div class="meta">
+    <span class="pill">tooling-instrumentation</span>
+    <span class="pill">data-observability</span>
+    <span class="pill">staff-judgment</span>
+    <span>Date: 2026-12-30 · 20 min read</span>
+  </div>
+
+  <!-- Section 0: Spaced Repetition Recall -->
+  <section>
+    <h2>0. Spaced Repetition Recall (2 minutes)</h2>
+    <details>
+      <summary>Recall 1 (Day 1 - 7 Days Ago): Why must Write-Audit-Publish (WAP) circuit breakers enforce a strict aggregate quarantine percentage threshold?</summary>
+      <p>Row-level quarantine without an aggregate circuit breaker causes silent data corruption: publishing 92% of records while dropping 8% invalid rows silently undercounts revenue without triggering a pipeline crash. Staff engineers enforce a hard fail-closed gate on aggregate quarantine rate (&le; 2%).</p>
+    </details>
+    <details>
+      <summary>Recall 2 (Day 3 - 2 Days Ago): What is the architectural purpose of tombstoning deprecated fields in Data Contracts?</summary>
+      <p>Immediate deletion in a producer PR breaks downstream warehouse models and executive dashboards without warning. Tombstoning marks the field as deprecated in CI/CD, tracks downstream blast-radius consumers, and provides a 30-day grace period for safe migration.</p>
+    </details>
+  </section>
+
+  <!-- Section 1: Incident Hook -->
+  <section>
+    <h2>1. The 2-Minute Incident Hook: "The $42,000 Monday Surprise"</h2>
+    <p>A senior engineer adds a "helpful" telemetry call in an AWS EMR Spark streaming consumer processing 35,000 events/second from Amazon Kinesis. The code calls synchronous <code>cloudwatch.put_metric_data()</code> with <code>customer_id</code> (25,000 tenants), <code>table_name</code> (40 tables), and <code>partition_date</code> as metric dimensions.</p>
+    <p><strong>The Catastrophe:</strong> Synchronous HTTPS calls add 35ms per batch, causing Kinesis iterator age to spike by 400%. The 120 Spark executors hammer CloudWatch at 1,200 TPS, exceeding the 150 TPS regional rate limit. Worst of all, every unique dimension permutation generates a brand-new Custom Metric Time Series. Over the weekend, 620,000 series are registered at $0.10–$0.30/metric/month, creating a <strong>$42,000 unbudgeted AWS bill</strong> in 72 hours!</p>
+    <p><strong>The Staff Engineer Lesson:</strong> Never use synchronous <code>PutMetricData</code> in runtime data pipelines. Use <strong>CloudWatch Embedded Metric Format (EMF)</strong> to emit telemetry asynchronously via stdout with zero latency, keep metric dimensions strictly bounded, and preserve high-cardinality metadata in root log attributes searchable via CloudWatch Logs Insights at $0.005/GB.</p>
+  </section>
+
+  <!-- Section 2: Architecture & SVG Diagram -->
+  <section>
+    <h2>2. AWS Mechanism &amp; Architecture: Zero-Latency Telemetry</h2>
+    <p>Staff data observability separates <strong>low-cardinality alarm metrics</strong> from <strong>high-cardinality investigative attributes</strong>:</p>
+    <div class="svg-wrap">
+      <svg viewBox="0 0 760 230" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+
+        <!-- Pipeline Worker -->
+        <rect x="15" y="25" width="150" height="80" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+        <text x="90" y="50" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700">Spark / ECS Worker</text>
+        <text x="90" y="68" text-anchor="middle" fill="#cbd5e1" font-size="10">Micro-Batch Loop</text>
+        <text x="90" y="85" text-anchor="middle" fill="#94a3b8" font-size="9">Writes EMF to stdout</text>
+
+        <line x1="165" y1="65" x2="205" y2="65" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- CloudWatch Logs Agent -->
+        <rect x="210" y="25" width="155" height="80" rx="8" fill="#172338" stroke="#a855f7" stroke-width="2"/>
+        <text x="287" y="50" text-anchor="middle" fill="#c084fc" font-size="11" font-weight="700">CloudWatch Logs Ingest</text>
+        <text x="287" y="68" text-anchor="middle" fill="#cbd5e1" font-size="10">Fluent Bit / Daemon</text>
+        <text x="287" y="85" text-anchor="middle" fill="#94a3b8" font-size="9">Async stream ingestion</text>
+
+        <line x1="365" y1="65" x2="415" y2="65" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- CloudWatch Backend Split -->
+        <rect x="420" y="10" width="320" height="110" rx="8" fill="#090f19" stroke="#334155" stroke-width="1.5"/>
+        <text x="580" y="30" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">AWS CloudWatch Engine</text>
+
+        <!-- Metrics Engine Branch -->
+        <rect x="430" y="45" width="140" height="65" rx="6" fill="#143326" stroke="#166534" stroke-width="1.5"/>
+        <text x="500" y="64" text-anchor="middle" fill="#86efac" font-size="10" font-weight="700">Metric Extraction</text>
+        <text x="500" y="80" text-anchor="middle" fill="#cbd5e1" font-size="9">Only declared Dimensions</text>
+        <text x="500" y="96" text-anchor="middle" fill="#86efac" font-size="9">Fixed Series: $3.60/mo</text>
+
+        <!-- Logs Insights Branch -->
+        <rect x="585" y="45" width="145" height="65" rx="6" fill="#1e3a5f" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="657" y="64" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="700">Logs Insights Store</text>
+        <text x="657" y="80" text-anchor="middle" fill="#cbd5e1" font-size="9">customer_id, trace_id</text>
+        <text x="657" y="96" text-anchor="middle" fill="#93c5fd" font-size="9">On-demand $0.005/GB</text>
+
+        <!-- Lower Summary Banner -->
+        <rect x="15" y="140" width="725" height="75" rx="8" fill="#0e1726" stroke="#2a3a57" stroke-width="1.5"/>
+        <text x="30" y="165" fill="#38bdf8" font-size="11" font-weight="700">The Staff Invariant: Decouple Alerting from Forensics</text>
+        <text x="30" y="184" fill="#cbd5e1" font-size="10">&bull; Metric Dimensions: Keep &le; 2 dimension sets (e.g. [Env, Pipeline], [Env, Pipeline, Stage]). Only for automated alarms!</text>
+        <text x="30" y="202" fill="#cbd5e1" font-size="10">&bull; Structured Attributes: Emit customer_id, partition_date, trace_id as root JSON keys for Logs Insights SQL queries.</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- Section 3: Interactive Architecture Simulator -->
+  <section>
+    <h2>3. Interactive Telemetry Architecture &amp; FinOps Simulator</h2>
+    <p>Experiment with telemetry publishing modes, workload scale, customer tenancy, and dynamic dimension cardinality. Observe the dramatic divergence in pipeline latency, AWS custom metric creation, and monthly FinOps billing.</p>
+
+    <div class="control-grid">
+      <div>
+        <label for="modeSelect">Telemetry Architecture Mode</label>
+        <select id="modeSelect">
+          <option value="SYNC_PUT_METRIC_DATA">1. Synchronous PutMetricData (Blocking HTTP API)</option>
+          <option value="NAIVE_EMF_UNBOUNDED">2. Naive EMF (High-Cardinality Dimensions)</option>
+          <option value="STAFF_EMF_BOUNDED" selected>3. Staff Bounded EMF (Dimensions Capped, Root Attributes)</option>
+          <option value="STAFF_EMF_BREAKER">4. Staff EMF + Runtime Cardinality Breaker</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="eventsRange">Workload: <span id="eventsLabel">20,000</span> events/sec</label>
+        <input type="range" id="eventsRange" min="1000" max="50000" step="1000" value="20000" />
+      </div>
+
+      <div>
+        <label for="customersRange">Active Customers: <span id="customersLabel">2,000</span></label>
+        <input type="range" id="customersRange" min="50" max="10000" step="50" value="2000" />
+      </div>
+
+      <div>
+        <label for="tablesSelect">Monitored Tables</label>
+        <select id="tablesSelect">
+          <option value="1">1 Table (Single Stream)</option>
+          <option value="5">5 Tables</option>
+          <option value="10" selected>10 Tables</option>
+          <option value="25">25 Tables</option>
+          <option value="50">50 Tables (Enterprise CDC)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Live Metrics Grid -->
+    <div class="metrics" id="metricsBox"></div>
+
+    <!-- Live SVG Status Diagram -->
+    <div class="svg-wrap" id="diagramBox"></div>
+
+    <!-- Explanatory Rules & Insights -->
+    <div id="rulesBox" style="margin-top: 14px;"></div>
+    <p id="explanationBox" style="font-size: 0.92rem; color: #cbd5e1; margin-top: 10px;"></p>
+  </section>
+
+  <!-- Section 4: Step-by-Step Code & Telemetry Trace -->
+  <section>
+    <h2>4. Step-by-Step Production Trace: Emitting &amp; Querying EMF</h2>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <span style="font-size: 0.88rem; color: var(--muted);" id="stepCounter">Step 1 of 6</span>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="secondary" id="prevStep" style="width: auto; padding: 4px 12px;">← Prev</button>
+        <button type="button" id="nextStep" style="width: auto; padding: 4px 12px;">Next →</button>
+        <button type="button" class="secondary" id="resetStep" style="width: auto; padding: 4px 12px;">Reset</button>
+      </div>
+    </div>
+
+    <pre><code id="codeTrace"></code></pre>
+    <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px;">
+      <strong style="color: var(--accent);">Architectural Invariant:</strong> <span id="traceState" style="color: #cbd5e1; font-size: 0.88rem;"></span>
+    </div>
+  </section>
+
+  <!-- Section 5: Scenario Quiz -->
+  <section>
+    <h2>5. Staff Scenario Questions (Interactive Quiz)</h2>
+    <p>Test your judgment against production telemetry incidents and AWS architectural trade-offs:</p>
+
+    <div class="quiz-q" id="q0">
+      <h4>Scenario 1: A B2B multi-tenant data warehouse has 8,000 customers. A customer complains their data sync is 2 hours behind, but your global CloudWatch dashboard shows average latency is 45ms. How should you instrument this without blowing up custom metric bills?</h4>
+      <label class="quiz-opt"><input type="radio" name="opt0" value="0">Add customer_id as an EMF metric dimension so CloudWatch creates an alert for every tenant.</label>
+      <label class="quiz-opt"><input type="radio" name="opt0" value="1">Emit customer_id as a top-level JSON attribute in EMF, and run an hourly CloudWatch Logs Insights query for tenant skew; only whitelist top-10 enterprise tenants into metric dimensions.</label>
+      <label class="quiz-opt"><input type="radio" name="opt0" value="2">Call PutMetricData synchronously once per customer batch with high-resolution 1-second storage.</label>
+      <label class="quiz-opt"><input type="radio" name="opt0" value="3">Disable all customer-level logging and wait for customers to file support tickets.</label>
+      <div class="feedback" id="fb0"></div>
+    </div>
+
+    <div class="quiz-q" id="q1">
+      <h4>Scenario 2: An EMR Spark job with 500 executors writes EMF logs to stdout. The team reports high root EBS disk usage and CloudWatch agent lag. What is the optimal Staff architectural resolution?</h4>
+      <label class="quiz-opt"><input type="radio" name="opt1" value="0">Increase root EBS volume size to 2 TB on all 500 worker instances.</label>
+      <label class="quiz-opt"><input type="radio" name="opt1" value="1">Revert to synchronous PutMetricData calls inside Spark map partitions.</label>
+      <label class="quiz-opt"><input type="radio" name="opt1" value="2">Use an asynchronous in-memory log appender or ADOT sidecar with memory buffers, or stream logs directly to ephemeral NVMe instance stores.</label>
+      <label class="quiz-opt"><input type="radio" name="opt1" value="3">Truncate all log files every 5 minutes with a cron job.</label>
+      <div class="feedback" id="fb1"></div>
+    </div>
+
+    <div class="quiz-q" id="q2">
+      <h4>Scenario 3: A serverless pipeline runs 2,000 concurrent Lambda functions. They fail with LimitExceededException on PutMetricData calls. Why is asking AWS Support for a TPS quota increase the wrong Staff engineering decision?</h4>
+      <label class="quiz-opt"><input type="radio" name="opt2" value="0">AWS Support never grants TPS increases for CloudWatch.</label>
+      <label class="quiz-opt"><input type="radio" name="opt2" value="1">Synchronous HTTP calls in Lambda inflate execution duration and billable compute, and quota increases will still be exhausted by burst concurrency; switching to EMF stdout printing eliminates latency and API throttling completely.</label>
+      <label class="quiz-opt"><input type="radio" name="opt2" value="2">PutMetricData does not support Lambda runtimes.</label>
+      <label class="quiz-opt"><input type="radio" name="opt2" value="3">Lambdas should only write metrics to S3 CSV files.</label>
+      <div class="feedback" id="fb2"></div>
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 16px;">
+      <button type="button" id="gradeBtn" style="width: auto; padding: 8px 18px;">Submit Answers &amp; Grade</button>
+      <button type="button" class="secondary" id="resetQuizBtn" style="width: auto; padding: 8px 18px;">Reset Quiz</button>
+      <span id="scoreReadout" style="align-self: center; font-weight: 700; margin-left: 10px;"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+// --- Embedded Simulation Logic ---
+
+function calculateCwMetricCost(numSeries) {
+  if (numSeries <= 0) return 0.0;
+  let cost = 0.0;
+  let remaining = numSeries;
+
+  const tier1 = Math.min(remaining, 10000);
+  cost += tier1 * 0.30;
+  remaining -= tier1;
+
+  if (remaining > 0) {
+    const tier2 = Math.min(remaining, 240000);
+    cost += tier2 * 0.10;
+    remaining -= tier2;
+  }
+  if (remaining > 0) {
+    const tier3 = Math.min(remaining, 750000);
+    cost += tier3 * 0.05;
+    remaining -= tier3;
+  }
+  if (remaining > 0) {
+    cost += remaining * 0.02;
+  }
+  return Number(cost.toFixed(2));
+}
+
+function calculateMonthlyLogsCost(eventsPerSec, bytesPerEvent) {
+  const bytesPerSec = eventsPerSec * bytesPerEvent;
+  const gbPerMonth = (bytesPerSec * 3600 * 24 * 30.5) / Math.pow(1024, 3);
+  return Number((gbPerMonth * 0.50).toFixed(2));
+}
+
+function runSimulation(mode, params, cardinalityLimit = 15) {
+  const batchSize = 100;
+  const batches = Math.ceil(params.total_events / batchSize);
+  const metricsPerBatch = 3; // RecordsProcessed, LatencyMs, BytesIngested
+
+  if (mode === 'SYNC_PUT_METRIC_DATA') {
+    const apiTpsLimit = 150;
+    const simulatedTps = params.events_per_sec / batchSize;
+    const throttles = simulatedTps > apiTpsLimit ? Math.floor((simulatedTps - apiTpsLimit) * (params.total_events / params.events_per_sec)) : 0;
+    const totalLatencyMs = batches * 32.0;
+
+    const uniqueSeries = params.num_customers * params.num_tables * params.num_stages * metricsPerBatch;
+    const monthlyMetricCost = calculateCwMetricCost(uniqueSeries);
+    const monthlyRequests = (params.events_per_sec / batchSize) * 3600 * 24 * 30.5;
+    const monthlyApiCost = Number(((monthlyRequests / 1000.0) * 0.01).toFixed(2));
+    const monthlyLogsCost = 0.0;
+
+    return {
+      mode,
+      totalBatches: batches,
+      totalRecords: params.total_events,
+      pipelineLatencyOverheadMs: Number(totalLatencyMs.toFixed(1)),
+      putMetricApiCalls: batches,
+      throttledCalls: throttles,
+      uniqueMetricSeriesCreated: uniqueSeries,
+      monthlyCustomMetricCostUsd: monthlyMetricCost,
+      monthlyPutApiCostUsd: monthlyApiCost,
+      monthlyLogsIngestionCostUsd: monthlyLogsCost,
+      totalMonthlyObservabilityUsd: Number((monthlyMetricCost + monthlyApiCost + monthlyLogsCost).toFixed(2)),
+      highCardinalityDrilldownAvailable: false,
+      drilldownQueryMechanism: 'NONE (CloudWatch Metrics graph crashes above 500 series)',
+      status: 'CRITICAL_FAIL',
+      notes: 'Blocking HTTP calls cause pipeline backlog & throttles. Metric series explosion destroys FinOps budget.'
+    };
+
+  } else if (mode === 'NAIVE_EMF_UNBOUNDED') {
+    const totalLatencyMs = batches * 0.04;
+    const uniqueSeries = params.num_customers * params.num_tables * params.num_stages * metricsPerBatch;
+    const monthlyMetricCost = calculateCwMetricCost(uniqueSeries);
+    const monthlyApiCost = 0.0;
+    const monthlyLogsCost = calculateMonthlyLogsCost(params.events_per_sec / batchSize, 650);
+
+    return {
+      mode,
+      totalBatches: batches,
+      totalRecords: params.total_events,
+      pipelineLatencyOverheadMs: Number(totalLatencyMs.toFixed(1)),
+      putMetricApiCalls: 0,
+      throttledCalls: 0,
+      uniqueMetricSeriesCreated: uniqueSeries,
+      monthlyCustomMetricCostUsd: monthlyMetricCost,
+      monthlyPutApiCostUsd: monthlyApiCost,
+      monthlyLogsIngestionCostUsd: monthlyLogsCost,
+      totalMonthlyObservabilityUsd: Number((monthlyMetricCost + monthlyApiCost + monthlyLogsCost).toFixed(2)),
+      highCardinalityDrilldownAvailable: true,
+      drilldownQueryMechanism: 'CloudWatch Logs Insights (Structured JSON in log streams)',
+      status: 'COST_DISASTER',
+      notes: 'Async emission eliminated pipeline latency, but uncurated EMF Dimensions created millions of custom metric series.'
+    };
+
+  } else if (mode === 'STAFF_EMF_BOUNDED') {
+    const totalLatencyMs = batches * 0.03;
+    const uniqueSeries = (1 + params.num_stages) * metricsPerBatch;
+    const monthlyMetricCost = calculateCwMetricCost(uniqueSeries);
+    const monthlyApiCost = 0.0;
+    const monthlyLogsCost = calculateMonthlyLogsCost(params.events_per_sec / batchSize, 480);
+
+    return {
+      mode,
+      totalBatches: batches,
+      totalRecords: params.total_events,
+      pipelineLatencyOverheadMs: Number(totalLatencyMs.toFixed(1)),
+      putMetricApiCalls: 0,
+      throttledCalls: 0,
+      uniqueMetricSeriesCreated: uniqueSeries,
+      monthlyCustomMetricCostUsd: monthlyMetricCost,
+      monthlyPutApiCostUsd: monthlyApiCost,
+      monthlyLogsIngestionCostUsd: monthlyLogsCost,
+      totalMonthlyObservabilityUsd: Number((monthlyMetricCost + monthlyApiCost + monthlyLogsCost).toFixed(2)),
+      highCardinalityDrilldownAvailable: true,
+      drilldownQueryMechanism: 'CloudWatch Logs Insights SQL-like queries ($0.005/GB scanned)',
+      status: 'PRODUCTION_OPTIMAL',
+      notes: 'Zero pipeline latency overhead, zero PutMetricData API cost, fixed bounded metric cost (<$10/mo), and full customer-level drilldown in Logs Insights.'
+    };
+
+  } else if (mode === 'STAFF_EMF_BREAKER') {
+    const totalLatencyMs = batches * 0.035;
+    const effectiveDimCount = Math.min(params.num_customers, cardinalityLimit + 1);
+    const uniqueSeries = (1 + params.num_stages + effectiveDimCount) * metricsPerBatch;
+    const monthlyMetricCost = calculateCwMetricCost(uniqueSeries);
+    const monthlyApiCost = 0.0;
+    const monthlyLogsCost = calculateMonthlyLogsCost(params.events_per_sec / batchSize, 500);
+
+    return {
+      mode,
+      totalBatches: batches,
+      totalRecords: params.total_events,
+      pipelineLatencyOverheadMs: Number(totalLatencyMs.toFixed(1)),
+      putMetricApiCalls: 0,
+      throttledCalls: 0,
+      uniqueMetricSeriesCreated: uniqueSeries,
+      monthlyCustomMetricCostUsd: monthlyMetricCost,
+      monthlyPutApiCostUsd: monthlyApiCost,
+      monthlyLogsIngestionCostUsd: monthlyLogsCost,
+      totalMonthlyObservabilityUsd: Number((monthlyMetricCost + monthlyApiCost + monthlyLogsCost).toFixed(2)),
+      highCardinalityDrilldownAvailable: true,
+      drilldownQueryMechanism: 'CloudWatch Logs Insights + In-Memory Overflow Guardrail',
+      status: 'RESILIENT_GUARDED',
+      notes: 'In-memory circuit breaker clamped leaked dimensions at threshold, saving $10,000+ while firing a platform alert.'
+    };
+  }
+}
+
+// --- DOM Rendering & Updating ---
+
+function renderDiagram(res) {
+  const isSync = res.mode === 'SYNC_PUT_METRIC_DATA';
+  const isNaive = res.mode === 'NAIVE_EMF_UNBOUNDED';
+  const isOptimal = res.mode === 'STAFF_EMF_BOUNDED';
+  const isGuarded = res.mode === 'STAFF_EMF_BREAKER';
+
+  let pathColor = '#38bdf8';
+  let badgeColor = '#4ade80';
+  let statusText = 'HEALTHY & BOUNDED';
+
+  if (isSync) {
+    pathColor = '#f87171';
+    badgeColor = '#f87171';
+    statusText = 'THROTTLED & LATENCY SPIKE';
+  } else if (isNaive) {
+    pathColor = '#facc15';
+    badgeColor = '#f87171';
+    statusText = 'FINOPS COST EMERGENCY';
+  } else if (isGuarded) {
+    badgeColor = '#4ade80';
+    statusText = 'GUARDRAILED & CONTROLLED';
+  }
+
+  return `
+  <svg viewBox="0 0 740 170" xmlns="http://www.w3.org/2000/svg">
+    <!-- Worker Box -->
+    <rect x="10" y="20" width="160" height="70" rx="8" fill="#172338" stroke="${pathColor}" stroke-width="2"/>
+    <text x="90" y="42" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Pipeline Ingestion</text>
+    <text x="90" y="60" text-anchor="middle" fill="${pathColor}" font-size="12" font-weight="700">${res.pipelineLatencyOverheadMs} ms Overhead</text>
+    <text x="90" y="76" text-anchor="middle" fill="#94a3b8" font-size="10">${isSync ? 'Blocking HTTP POST' : 'Non-Blocking stdout'}</text>
+
+    <!-- Arrow 1 -->
+    <line x1="170" y1="55" x2="210" y2="55" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Ingestion Engine Box -->
+    <rect x="214" y="20" width="160" height="70" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+    <text x="294" y="42" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">AWS Observability API</text>
+    <text x="294" y="60" text-anchor="middle" fill="#38bdf8" font-size="11">${isSync ? 'PutMetricData API' : 'CloudWatch Logs EMF'}</text>
+    <text x="294" y="76" text-anchor="middle" fill="#94a3b8" font-size="10">${isSync ? `${res.throttledCalls} Throttles` : 'Zero API Throttles'}</text>
+
+    <!-- Arrow 2 -->
+    <line x1="374" y1="55" x2="414" y2="55" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Series & FinOps Box -->
+    <rect x="418" y="20" width="160" height="70" rx="8" fill="#172338" stroke="${badgeColor}" stroke-width="2"/>
+    <text x="498" y="42" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Metric Series Count</text>
+    <text x="498" y="60" text-anchor="middle" fill="${badgeColor}" font-size="12" font-weight="700">${res.uniqueMetricSeriesCreated.toLocaleString()} Series</text>
+    <text x="498" y="76" text-anchor="middle" fill="#94a3b8" font-size="10">$${res.monthlyCustomMetricCostUsd.toLocaleString()}/mo</text>
+
+    <!-- Arrow 3 -->
+    <line x1="578" y1="55" x2="618" y2="55" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- Status Box -->
+    <rect x="622" y="20" width="108" height="70" rx="8" fill="#1e293b" stroke="${badgeColor}" stroke-width="2"/>
+    <text x="676" y="42" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">Status</text>
+    <text x="676" y="60" text-anchor="middle" fill="${badgeColor}" font-size="10" font-weight="700">${statusText.split(' ')[0]}</text>
+    <text x="676" y="76" text-anchor="middle" fill="#94a3b8" font-size="9">Total: $${res.totalMonthlyObservabilityUsd.toLocaleString()}</text>
+
+    <!-- Bottom Attribution Bar -->
+    <rect x="10" y="105" width="720" height="50" rx="8" fill="#090f19" stroke="#2a3a57" stroke-width="1.5"/>
+    <text x="24" y="125" fill="#94a3b8" font-size="11">Forensic Drilldown Mechanism:</text>
+    <text x="210" y="125" fill="#38bdf8" font-size="11" font-weight="700">${res.drilldownQueryMechanism}</text>
+    <text x="24" y="143" fill="#94a3b8" font-size="11">Staff Architectural Assessment:</text>
+    <text x="210" y="143" fill="#cbd5e1" font-size="10">${res.notes}</text>
+  </svg>`;
+}
+
+function updateSim() {
+  const mode = document.getElementById('modeSelect').value;
+  const eventsPerSec = parseFloat(document.getElementById('eventsRange').value);
+  const numCustomers = parseInt(document.getElementById('customersRange').value, 10);
+  const numTables = parseInt(document.getElementById('tablesSelect').value, 10);
+
+  document.getElementById('eventsLabel').textContent = eventsPerSec.toLocaleString();
+  document.getElementById('customersLabel').textContent = numCustomers.toLocaleString();
+
+  const params = {
+    events_per_sec: eventsPerSec,
+    total_events: 100000,
+    num_customers: numCustomers,
+    num_tables: numTables,
+    num_stages: 3,
+    batch_size: 100,
+    avg_event_bytes: 400
+  };
+
+  const res = runSimulation(mode, params, 15);
+
+  // Render Metrics
+  const isHighCost = res.totalMonthlyObservabilityUsd > 1000;
+  const isHighLatency = res.pipelineLatencyOverheadMs > 1000;
+
+  document.getElementById('metricsBox').innerHTML = `
+    <div class="metric">
+      <div class="label">Pipeline Latency Overhead</div>
+      <div class="val ${isHighLatency ? 'bad' : 'ok'}">${res.pipelineLatencyOverheadMs.toLocaleString()} ms</div>
+    </div>
+    <div class="metric">
+      <div class="label">Custom Metric Series</div>
+      <div class="val ${res.uniqueMetricSeriesCreated > 500 ? 'bad' : 'ok'}">${res.uniqueMetricSeriesCreated.toLocaleString()}</div>
+    </div>
+    <div class="metric">
+      <div class="label">Metric Cost / Month</div>
+      <div class="val ${res.monthlyCustomMetricCostUsd > 500 ? 'bad' : 'ok'}">$${res.monthlyCustomMetricCostUsd.toLocaleString()}</div>
+    </div>
+    <div class="metric">
+      <div class="label">Total Observability Bill</div>
+      <div class="val ${isHighCost ? 'bad' : 'ok'}">$${res.totalMonthlyObservabilityUsd.toLocaleString()}</div>
+    </div>
+    <div class="metric">
+      <div class="label">API Calls Throttled</div>
+      <div class="val ${res.throttledCalls > 0 ? 'bad' : 'ok'}">${res.throttledCalls.toLocaleString()}</div>
+    </div>
+  `;
+
+  // Render Diagram
+  document.getElementById('diagramBox').innerHTML = renderDiagram(res);
+
+  // Render Rules
+  let rulesHtml = '';
+  if (res.mode === 'SYNC_PUT_METRIC_DATA') {
+    rulesHtml = `
+      <span class="rule-pill bad">FAIL: PutMetricData Blocking I/O (+32ms/batch)</span>
+      <span class="rule-pill bad">FAIL: 150 TPS API Rate Limit Breach</span>
+      <span class="rule-pill bad">FAIL: Cartesian Metric Series Explosion</span>
+    `;
+  } else if (res.mode === 'NAIVE_EMF_UNBOUNDED') {
+    rulesHtml = `
+      <span class="rule-pill ok">PASS: Zero Latency Overhead (stdout)</span>
+      <span class="rule-pill ok">PASS: Zero PutMetricData API Cost</span>
+      <span class="rule-pill bad">FAIL: Uncurated Dimensions Ingested as Custom Metrics</span>
+    `;
+  } else if (res.mode === 'STAFF_EMF_BOUNDED') {
+    rulesHtml = `
+      <span class="rule-pill ok">PASS: Zero-Latency Async Emission</span>
+      <span class="rule-pill ok">PASS: Strict Dimension Budget (&le; 12 Series)</span>
+      <span class="rule-pill ok">PASS: High-Cardinality in Logs Insights ($0.005/GB)</span>
+      <span class="rule-pill ok">PASS: FinOps Bill &lt; $130/month</span>
+    `;
+  } else if (res.mode === 'STAFF_EMF_BREAKER') {
+    rulesHtml = `
+      <span class="rule-pill ok">PASS: In-Memory Cardinality Breaker Active</span>
+      <span class="rule-pill warn">ALERT: Leaked Dimension Overflow Capped at 15</span>
+      <span class="rule-pill ok">PASS: Predictable Bill Invariant Preserved</span>
+    `;
+  }
+  document.getElementById('rulesBox').innerHTML = rulesHtml;
+  document.getElementById('explanationBox').textContent = res.notes;
+}
+
+// --- Step-by-Step Code Trace ---
+
+const TRACE_STEPS = [
+  {
+    step: 1,
+    title: 'Batch Arrival & Telemetry Context Extraction',
+    code: `# Step 1: Micro-batch finishes processing in Spark / ECS executor
+batch_records = 1420
+duration_ms = 142.8
+payload_bytes = 3145728
+tenant_id = "cust_enterprise_991"
+table = "fact_orders"
+trace = "1-6772fa88-0123456789abcdef"`,
+    invariant: 'Never call PutMetricData here. Any synchronous network hop stalls the streaming partition consumer.'
+  },
+  {
+    step: 2,
+    title: 'Formulating Bounded EMF Metric Header',
+    code: `# Step 2: Declare strictly bounded dimension sets (Aggregations ONLY)
+_aws_header = {
+    "Timestamp": int(time.time() * 1000),
+    "CloudWatchMetrics": [{
+        "Namespace": "DataPlatform/Lakehouse",
+        "Dimensions": [
+            ["Environment", "Pipeline"],
+            ["Environment", "Pipeline", "Stage"]
+        ],
+        "Metrics": [
+            {"Name": "RecordsProcessed", "Unit": "Count"},
+            {"Name": "ProcessingLatencyMs", "Unit": "Milliseconds"},
+            {"Name": "BytesIngested", "Unit": "Bytes"}
+        ]
+    }]
+}`,
+    invariant: 'The CloudWatch backend extracts custom metrics ONLY for the dimensions declared in this header.'
+  },
+  {
+    step: 3,
+    title: 'Offloading High-Cardinality Fields to Root Attributes',
+    code: `# Step 3: Inject high-cardinality metadata outside of "_aws.Dimensions"
+payload = {
+    "_aws": _aws_header,
+    # Metric Dimensions (low cardinality)
+    "Environment": "production",
+    "Pipeline": "orders-cdc",
+    "Stage": "bronze_to_silver",
+    # Metric Values
+    "RecordsProcessed": batch_records,
+    "ProcessingLatencyMs": duration_ms,
+    "BytesIngested": payload_bytes,
+    # High-Cardinality Attributes (Searchable in Logs Insights, ZERO metric cost!)
+    "customer_id": tenant_id,
+    "table_name": table,
+    "trace_id": trace,
+    "partition_key": "2026-12-30"
+}`,
+    invariant: 'Fields outside of Dimensions are stored as structured JSON log attributes, not billable metric time series.'
+  },
+  {
+    step: 4,
+    title: 'Zero-Latency Non-Blocking Emission to stdout',
+    code: `# Step 4: Write JSON line to stdout (takes ~0.03ms)
+sys.stdout.write(json.dumps(payload, separators=(',', ':')) + '\\n')
+sys.stdout.flush()`,
+    invariant: 'Decouples pipeline execution from AWS API rate limits and network latency.'
+  },
+  {
+    step: 5,
+    title: 'Asynchronous CloudWatch Backend Processing',
+    code: `# Step 5: CloudWatch Logs Ingestion Engine automatically splits data:
+# 1. Custom Metric Generator:
+#    Publishes 6 metric series for alarms (RecordsProcessed, LatencyMs, Bytes)
+#    Cost: 6 * $0.30 = $1.80/month
+# 2. CloudWatch Log Streams:
+#    Preserves customer_id, table_name, trace_id in raw structured JSON logs`,
+    invariant: 'Alarms trigger in 1 minute; full audit trail preserved in CloudWatch Logs storage.'
+  },
+  {
+    step: 6,
+    title: 'Sub-Second Forensic Drilldown in Logs Insights',
+    code: `# Step 6: Query high-cardinality attributes on-demand ($0.005/GB scanned)
+fields @timestamp, customer_id, ProcessingLatencyMs, trace_id
+| filter Stage = "bronze_to_silver" and ProcessingLatencyMs > 500
+| stats count(*) as slow_batches, avg(ProcessingLatencyMs) by customer_id
+| sort slow_batches desc
+| limit 10`,
+    invariant: 'Investigate per-tenant degradation without paying $42,000/month for custom metric series.'
+  }
+];
+
+let currentStep = 0;
+
+function renderStep() {
+  const item = TRACE_STEPS[currentStep];
+  document.getElementById('stepCounter').textContent = `Step ${item.step} of ${TRACE_STEPS.length}: ${item.title}`;
+  document.getElementById('codeTrace').textContent = item.code;
+  document.getElementById('traceState').textContent = item.invariant;
+}
+
+// --- Quiz Logic with LocalStorage ---
+
+var QUIZ_KEY = 'day4_quiz_answers';
+var CORRECT_ANSWERS = [1, 2, 1];
+var FEEDBACKS = [
+  {
+    ok: 'Correct! Keeping dimensions low-cardinality while storing customer_id in log attributes allows sub-second forensic drilldowns via Logs Insights ($0.005/GB) while keeping CloudWatch metric series fixed and predictable.',
+    bad: 'Incorrect. Adding 8,000 customers as metric dimensions creates tens of thousands of custom metric series costing thousands per month. Offload customer_id to structured log attributes.'
+  },
+  {
+    ok: 'Correct! Writing to disk can starve root EBS volumes under high Spark parallelism. Using asynchronous in-memory appenders or direct OTel collector sidecars with memory buffers prevents disk contention.',
+    bad: 'Incorrect. Reverting to synchronous PutMetricData stalls Spark executors, and resizing EBS is a costly brute-force band-aid that fails under sustained load.'
+  },
+  {
+    ok: 'Correct! Synchronous HTTP calls in Lambda inflate billing duration and exhaust even elevated TPS quotas during burst concurrency. EMF stdout printing is free, non-blocking, and natively ingested by Lambda.',
+    bad: 'Incorrect. PutMetricData works in Lambda but is an anti-pattern. Quota increases do not fix execution duration bloat or burst throttling.'
+  }
+];
+
+function gradeQuiz() {
+  let score = 0;
+  for (let i = 0; i < 3; i++) {
+    const selected = document.querySelector(`input[name="opt${i}"]:checked`);
+    const fb = document.getElementById(`fb${i}`);
+    if (!selected) {
+      fb.className = 'feedback bad';
+      fb.textContent = 'Please select an option.';
+      continue;
+    }
+    const val = parseInt(selected.value, 10);
+    if (val === CORRECT_ANSWERS[i]) {
+      score++;
+      fb.className = 'feedback ok';
+      fb.textContent = FEEDBACKS[i].ok;
+    } else {
+      fb.className = 'feedback bad';
+      fb.textContent = FEEDBACKS[i].bad;
+    }
+  }
+
+  const readout = document.getElementById('scoreReadout');
+  readout.textContent = `Score: ${score} / 3 (${score === 3 ? 'Perfect! Staff Ready' : 'Review Explanations'})`;
+  readout.style.color = score === 3 ? 'var(--ok)' : 'var(--warn)';
+
+  try {
+    const saved = [];
+    for (let i = 0; i < 3; i++) {
+      const sel = document.querySelector(`input[name="opt${i}"]:checked`);
+      saved.push(sel ? parseInt(sel.value, 10) : null);
+    }
+    localStorage.setItem(QUIZ_KEY, JSON.stringify(saved));
+  } catch (e) {}
+}
+
+function resetQuiz() {
+  for (let i = 0; i < 3; i++) {
+    const inputs = document.querySelectorAll(`input[name="opt${i}"]`);
+    inputs.forEach(inEl => { inEl.checked = false; });
+    const fb = document.getElementById(`fb${i}`);
+    fb.className = 'feedback';
+    fb.textContent = '';
+  }
+  document.getElementById('scoreReadout').textContent = '';
+  try { localStorage.removeItem(QUIZ_KEY); } catch (e) {}
+}
+
+function restoreQuiz() {
+  try {
+    const raw = localStorage.getItem(QUIZ_KEY);
+    if (!raw) return;
+    const arr = JSON.parse(raw);
+    arr.forEach((ans, i) => {
+      if (ans !== null) {
+        const el = document.querySelector(`input[name="opt${i}"][value="${ans}"]`);
+        if (el) el.checked = true;
+      }
+    });
+  } catch (e) {}
+}
+
+// Event Listeners
+document.getElementById('modeSelect').addEventListener('change', updateSim);
+document.getElementById('eventsRange').addEventListener('input', updateSim);
+document.getElementById('customersRange').addEventListener('input', updateSim);
+document.getElementById('tablesSelect').addEventListener('change', updateSim);
+
+document.getElementById('prevStep').addEventListener('click', () => {
+  if (currentStep > 0) { currentStep--; renderStep(); }
+});
+document.getElementById('nextStep').addEventListener('click', () => {
+  if (currentStep < TRACE_STEPS.length - 1) { currentStep++; renderStep(); }
+});
+document.getElementById('resetStep').addEventListener('click', () => {
+  currentStep = 0;
+  renderStep();
+});
+
+document.getElementById('gradeBtn').addEventListener('click', gradeQuiz);
+document.getElementById('resetQuizBtn').addEventListener('click', resetQuiz);
+
+// Initial Load
+updateSim();
+renderStep();
+restoreQuiz();
+</script>
+</body>
+</html>
