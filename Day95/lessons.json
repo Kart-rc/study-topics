@@ -1,0 +1,277 @@
+[
+  {
+    "slug": "distinguished-engineer",
+    "track": "Distinguished Engineer",
+    "title": "Test the lineage test: can it catch a believable wrong edge?",
+    "goal": "Use deliberately wrong extractor variants to decide whether a pull-request check protects an incident responder's investigation.",
+    "tag": "Distinguished Engineer · forward-deployed engineering · regression design",
+    "concept": "<p>A mechanic checks that a package contains two spark plugs. The count is right, but one belongs to a different engine. A warehouse check needs to match the part numbers, not just count the parts.</p><p>A lineage test can fail the same way. It can verify an event has two edges without checking which source field influences an output or whether the relationship changes values directly or merely filters rows. <strong>Mutation testing</strong> deliberately inserts faults and asks whether tests catch them. If a wrong program still passes, that fault survives. Start with an independently written expectation, not an output copied from the extractor under test.</p><p><strong>Foundation:</strong> mutation testing changes behavior to assess the ability of checks to detect faults. This lesson uses three hand-written behavior variants, not a mutation framework. <strong>Current documentation:</strong> OpenLineage distinguishes direct and indirect column dependencies; the example below uses its terminology but simplifies dataset-level filter representation. No new release or research result is claimed.</p>",
+    "example": "<p>A synthetic Spark job reads Kafka-staged payments and publishes <code>net</code>. Its input amount contributes to <code>net.amount_cents</code>; <code>payments.status</code> determines which rows are included. An incident responder investigating missing settlements needs the second relationship, not just the first. The known SQL intent is <code>SELECT amount_cents FROM payments WHERE status = 'SETTLED'</code> (illustrative, not executed).</p><p>Try three deliberately incorrect extractor variants: change the amount source to fees, drop the status filter edge, or call the status relationship direct. The count check catches only the missing edge. Comparing normalized edge triples against the independently authored expectation catches all three. The correct baseline still passes, so the stronger check does not simply reject everything.</p><p><strong>Decision to demonstrate:</strong> make this narrow check a pull-request gate for changes to field mapping. Pair with a responder to choose the wrong answers that would send them to the wrong upstream owner. Track targeted faults detected and whether a second maintainer can explain or extend the fixture, rather than claiming the suite proves the entire graph.</p>",
+    "use_case": {
+      "when": "Add a fault-detection check when a golden lineage fixture passes but could accept a wrong parent column, missing filter or incorrect relationship kind.",
+      "example": "For the synthetic reliability/RCA capstone, use the same amount-and-status fixture to demonstrate which upstream field or filter the operator should inspect. This is a reuse of today's exercise, not a separate assignment.",
+      "decision": "Keep the versioned golden expectation at the operator's semantic boundary. Prefer a few high-consequence faults before expanding to a generated mutation suite, and avoid asserting irrelevant serialization order."
+    },
+    "sim": "<style>.edgeCompare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.edgeCompare section{margin:0;background:#edf6ef;color:#16372d;padding:12px;border-radius:8px}.edgeCompare li{overflow-wrap:anywhere}.lab select{max-width:100%;font:inherit}</style><div id=\"world\"><label>Extractor variant <select id=\"fault\"><option value=\"normal\">Correct extractor</option><option value=\"wrong_source\">Wrong input field</option><option value=\"drop_filter\">Missing filter edge</option><option value=\"wrong_kind\">Wrong relationship kind</option></select></label><label>Acceptance check <select id=\"testStyle\"><option value=\"count\">Compare edge count</option><option value=\"exact\">Compare normalized edge triples</option></select></label><div id=\"edgeWorld\" aria-live=\"polite\"></div></div>",
+    "js": "const golden=[['payments.amount_cents','net.amount_cents','DIRECT'],['payments.status','net','INDIRECT/FILTER']];\nfunction extractEdges(mode){\n const rows=golden.map(edge=>edge.slice());\n if(mode==='wrong_source')rows[0][0]='payments.fee_cents';\n if(mode==='drop_filter')rows.pop();\n if(mode==='wrong_kind')rows[1][2]='DIRECT';\n return rows;\n}\nconst normalized=edges=>edges.map(e=>JSON.stringify(e)).sort().join('|');\nfunction paintEdges(){\n const rows=extractEdges(fault.value), exact=testStyle.value==='exact';\n const pass=exact?normalized(rows)===normalized(golden):rows.length===golden.length;\n const disposition=fault.value==='normal'?(pass?'Baseline passes':'Baseline fails'):(pass?'Fault survives':'Fault caught');\n const col=(title,list)=>'<section><h3>'+title+' ('+list.length+')</h3><ul>'+list.map(e=>'<li>'+e[0]+' → '+e[1]+' <strong>'+e[2]+'</strong></li>').join('')+'</ul></section>';\n edgeWorld.innerHTML='<p><strong>'+disposition+'</strong> · '+(exact?'Compare source, destination and kind':'Compare counts only')+'</p><div class=\"edgeCompare\">'+col('Expected',golden)+col('Observed',rows)+'</div>';\n}\nfault.onchange=paintEdges;testStyle.onchange=paintEdges;paintEdges();",
+    "practice": "Pick the wrong input field and predict whether two edges still pass. Switch to normalized triples, then try the missing filter and misclassified relationship. End on the correct extractor to check that both gates accept healthy output.",
+    "visual_explanation": "The two columns compare the independently defined edge list with the toy extractor's output. A wrong input or kind leaves the row count unchanged; the normalized comparison checks the identity and type of each edge.",
+    "boundary": "The browser executes local JavaScript; the Python decision trace was executed separately and is replayed, not run by the browser. No Spark, Kafka, OpenLineage or mutation tool was executed. The fixtures are synthetic and omit aliases, nested fields, branching, namespace resolution and equivalent changes. A result of three caught faults is only for these three variants, not a coverage or reliability estimate.",
+    "walkthrough": {
+      "language": "python",
+      "steps": [
+        {
+          "code": "expected = [('payments.amount_cents','net.amount_cents','DIRECT'),\n            ('payments.status','net','INDIRECT/FILTER')]\ndef extract(mode):\n    value = ('payments.fee_cents' if mode == 'wrong_source'\n             else 'payments.amount_cents', 'net.amount_cents', 'DIRECT')\n    if mode == 'drop_filter':\n        return [value]\n    kind = 'DIRECT' if mode == 'wrong_kind' else 'INDIRECT/FILTER'\n    return [value, ('payments.status', 'net', kind)]\nbaseline = extract('normal')",
+          "note": "The correct extractor produces the two independently specified relationships."
+        },
+        {
+          "code": "modes = ['wrong_source','drop_filter','wrong_kind']\nvariants = {mode:extract(mode) for mode in modes}\ncount_caught = [mode for mode,edges in variants.items() if len(edges) != len(expected)]",
+          "note": "Counting catches the missing filter edge, but equal counts hide two wrong relationships."
+        },
+        {
+          "code": "exact_caught = [mode for mode,edges in variants.items() if sorted(edges) != sorted(expected)]\nbaseline_ok = sorted(baseline) == sorted(expected)",
+          "note": "Comparing order-independent triples catches all three and still accepts the correct baseline."
+        }
+      ],
+      "expect": {
+        "count_caught": [
+          "drop_filter"
+        ],
+        "exact_caught": [
+          "wrong_source",
+          "drop_filter",
+          "wrong_kind"
+        ],
+        "baseline_ok": true
+      },
+      "limit": "Executed Python verifies the local fixture and comparison, not a real extractor or the correctness of an independently deployed pipeline.",
+      "frames": [
+        {
+          "step": 0,
+          "state": {
+            "expected": [
+              [
+                "payments.amount_cents",
+                "net.amount_cents",
+                "DIRECT"
+              ],
+              [
+                "payments.status",
+                "net",
+                "INDIRECT/FILTER"
+              ]
+            ],
+            "baseline": [
+              [
+                "payments.amount_cents",
+                "net.amount_cents",
+                "DIRECT"
+              ],
+              [
+                "payments.status",
+                "net",
+                "INDIRECT/FILTER"
+              ]
+            ]
+          }
+        },
+        {
+          "step": 1,
+          "state": {
+            "expected": [
+              [
+                "payments.amount_cents",
+                "net.amount_cents",
+                "DIRECT"
+              ],
+              [
+                "payments.status",
+                "net",
+                "INDIRECT/FILTER"
+              ]
+            ],
+            "baseline": [
+              [
+                "payments.amount_cents",
+                "net.amount_cents",
+                "DIRECT"
+              ],
+              [
+                "payments.status",
+                "net",
+                "INDIRECT/FILTER"
+              ]
+            ],
+            "modes": [
+              "wrong_source",
+              "drop_filter",
+              "wrong_kind"
+            ],
+            "variants": {
+              "wrong_source": [
+                [
+                  "payments.fee_cents",
+                  "net.amount_cents",
+                  "DIRECT"
+                ],
+                [
+                  "payments.status",
+                  "net",
+                  "INDIRECT/FILTER"
+                ]
+              ],
+              "drop_filter": [
+                [
+                  "payments.amount_cents",
+                  "net.amount_cents",
+                  "DIRECT"
+                ]
+              ],
+              "wrong_kind": [
+                [
+                  "payments.amount_cents",
+                  "net.amount_cents",
+                  "DIRECT"
+                ],
+                [
+                  "payments.status",
+                  "net",
+                  "DIRECT"
+                ]
+              ]
+            },
+            "count_caught": [
+              "drop_filter"
+            ]
+          }
+        },
+        {
+          "step": 2,
+          "state": {
+            "expected": [
+              [
+                "payments.amount_cents",
+                "net.amount_cents",
+                "DIRECT"
+              ],
+              [
+                "payments.status",
+                "net",
+                "INDIRECT/FILTER"
+              ]
+            ],
+            "baseline": [
+              [
+                "payments.amount_cents",
+                "net.amount_cents",
+                "DIRECT"
+              ],
+              [
+                "payments.status",
+                "net",
+                "INDIRECT/FILTER"
+              ]
+            ],
+            "modes": [
+              "wrong_source",
+              "drop_filter",
+              "wrong_kind"
+            ],
+            "variants": {
+              "wrong_source": [
+                [
+                  "payments.fee_cents",
+                  "net.amount_cents",
+                  "DIRECT"
+                ],
+                [
+                  "payments.status",
+                  "net",
+                  "INDIRECT/FILTER"
+                ]
+              ],
+              "drop_filter": [
+                [
+                  "payments.amount_cents",
+                  "net.amount_cents",
+                  "DIRECT"
+                ]
+              ],
+              "wrong_kind": [
+                [
+                  "payments.amount_cents",
+                  "net.amount_cents",
+                  "DIRECT"
+                ],
+                [
+                  "payments.status",
+                  "net",
+                  "DIRECT"
+                ]
+              ]
+            },
+            "count_caught": [
+              "drop_filter"
+            ],
+            "exact_caught": [
+              "wrong_source",
+              "drop_filter",
+              "wrong_kind"
+            ],
+            "baseline_ok": true
+          }
+        }
+      ],
+      "example_file": "examples/distinguished-engineer.py"
+    },
+    "questions": [
+      [
+        "The extractor replaces amount_cents with fee_cents and still returns two edges. Which check detects it?",
+        [
+          "Count only",
+          "Normalized edge triples",
+          "Neither, because both inputs are numeric"
+        ],
+        1,
+        "A correct count says nothing about which source field was returned."
+      ],
+      [
+        "Why keep the baseline test when introducing deliberately wrong variants?",
+        [
+          "It proves every real workload is covered",
+          "It substitutes for review by a responder",
+          "It verifies that healthy output still passes and the stronger check is not an unconditional reject"
+        ],
+        2,
+        "A useful test distinguishes the correct output from plausible incorrect outputs."
+      ],
+      [
+        "All three variants are caught. What can you report?",
+        [
+          "These three faults were caught; other cases still need evidence",
+          "End-to-end production lineage is correct",
+          "There is no need to test extraction for new SQL operators"
+        ],
+        0,
+        "Fault detection is bounded by the fixture, the test oracle and which faults were introduced."
+      ]
+    ],
+    "written_questions": [
+      "Which believable wrong edge would change the responder's next action? State the expected triple and what the gate should reject.",
+      "Which existing maintainer would own the golden expectation, and what evidence would make them comfortable extending the check?"
+    ],
+    "sources": [
+      [
+        "Stryker Mutator: What is mutation testing?",
+        "https://stryker-mutator.io/docs/",
+        "Primary tool documentation; mutation-testing foundation, publication date not stated"
+      ],
+      [
+        "OpenLineage: Column Level Lineage Dataset Facet",
+        "https://openlineage.io/docs/spec/facets/dataset-facets/column_lineage_facet/",
+        "Primary specification displayed as v1.56.0; direct/indirect dependency terminology"
+      ]
+    ],
+    "source_checked_on": "2026-12-31"
+  }
+]

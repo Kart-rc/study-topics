@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {node,extend}=require('../scripts/trace-dom.cjs');
+const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
+const [lesson,...extra]=JSON.parse(read('lessons.json'));
+assert.equal(extra.length,0);
+const html=read('distinguished-engineer.html');
+const state=JSON.parse(read('../study-state.json'));
+const [day,...dupes]=state.days.filter(d=>d.generation_key==='2026-12-31');
+assert.equal(dupes.length,0);
+assert.equal(day.number,95);
+assert.equal(state.last_generated_day,95);
+assert.deepEqual(day.lesson_slugs,['distinguished-engineer']);
+assert.deepEqual(day.review_keys,['Day41/distinguished-engineer+14','Day51/distinguished-engineer+3']);
+assert.equal(day.completion,'not_assessed');
+assert.deepEqual(state.generation_cadence,{effective_on:'2026-12-29',weekdays:['TU','TH']});
+assert.match(read('index.html'),/1 lesson\. 15 minutes\./);
+const nodes=Object.fromEntries([...html.matchAll(/id="(\w+)"/g)].map(([,id])=>[id,node({value:''})]));
+nodes.fault.value='normal'; nodes.testStyle.value='count';
+const ctx={document:{getElementById:id=>nodes[id],querySelector:()=>null,createElement:()=>node()},localStorage:{getItem:()=>null}};
+extend(ctx,nodes,html);
+vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],ctx);
+const last=lesson.walkthrough.frames.at(-1).state;
+for(const kind of ['count','exact']) for(const fault of ['normal','wrong_source','drop_filter','wrong_kind']){
+ nodes.fault.value=fault;nodes.fault.onchange();
+ nodes.testStyle.value=kind;nodes.testStyle.onchange();
+ const result=fault==='normal'?'Baseline passes':last[kind+'_caught'].includes(fault)?'Fault caught':'Fault survives';
+ assert(nodes.edgeWorld.innerHTML.includes('<strong>'+result+'</strong>'));
+ if(fault==='wrong_source')assert.match(nodes.edgeWorld.innerHTML,/payments.fee_cents/);
+ if(fault==='drop_filter')assert.match(nodes.edgeWorld.innerHTML,/Observed \(1\)/);
+}
+assert.deepEqual(last.count_caught,['drop_filter']);
+assert.deepEqual(last.exact_caught,['wrong_source','drop_filter','wrong_kind']);
+assert.equal(last.baseline_ok,true);
+for(const key of day.review_keys)assert(html.includes('../'+key.split('+')[0]+'.html'));
+console.log('PASS Day95 eight test/variant combinations, Python parity, and review links');
