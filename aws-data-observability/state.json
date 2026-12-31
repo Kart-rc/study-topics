@@ -14,7 +14,7 @@
     "cicd-containers"
   ],
   "review_offsets_days": [1, 3, 7, 14, 30],
-  "last_generated_day": 3,
+  "last_generated_day": 4,
   "days": [
     {
       "number": 1,
@@ -50,6 +50,18 @@
       "title": "Data Contracts in Practice: Producer-Owned Schemas, Breaking-Change Budgets & CI/CD CDC Gates on AWS",
       "key_takeaway": "Shift schema quality left with producer-owned data contracts enforced in GitHub Actions CI gates; bound runtime quarantine rates with circuit breakers that route P1 alerts to the producer's on-call pager.",
       "review_keys": ["day2-manifest-compaction", "day1-wap-circuit-breaker"],
+      "status": "generated"
+    },
+    {
+      "number": 4,
+      "folder": "Day4",
+      "date": "2026-12-30",
+      "pillar": "tooling-instrumentation",
+      "secondary_pillars": ["data-observability", "staff-judgment", "aws-data-platform"],
+      "slug": "cloudwatch-emf-high-cardinality-observability",
+      "title": "CloudWatch Embedded Metric Format (EMF) & High-Cardinality Cost Traps: Zero-Latency Logs-to-Metrics Architecture for AWS Data Pipelines",
+      "key_takeaway": "Never use synchronous PutMetricData in data pipelines; emit structured JSON via CloudWatch Embedded Metric Format (EMF) to get async zero-latency metric extraction, and strictly bound dimension sets to aggregate tiers while offloading high-cardinality tags (customer_id, partition_id) to searchable log attributes to prevent exponential CloudWatch bill shock.",
+      "review_keys": ["day1-wap-circuit-breaker", "day3-data-contracts"],
       "status": "generated"
     }
   ]
